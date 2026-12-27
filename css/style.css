@@ -70,3 +70,5 @@ dialog { width:100%; max-width:560px; max-height:88dvh; margin:auto auto 0; bord
 .kk { display:inline-block; white-space:nowrap; margin-right:6px; } .kk .k { margin-left:0; }
 .set { scroll-margin:70px 0 190px; }
 .shots img { aspect-ratio:5/3; }
+h3 { font-size:18px; margin:16px 0 4px; } h3.base { color:var(--info); } .tag.base { background:#1d3d5e; color:#cfe5ff; margin-bottom:6px; }
+.vid { text-align:center; } .vid .btn { margin-top:0; } .vid .link { font-size:16px; } .set + details { margin-top:12px; }

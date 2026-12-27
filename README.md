@@ -29,6 +29,9 @@ C'est prêt. Pour vérifier, passe en mode avion et rouvre l'appli.
 
 - **Aujourd'hui** : ta séance, la phase de la semaine et les muscles travaillés. Touche **Commencer**.
 - **Pendant la séance** : règle la charge et les répétitions, puis touche **Série faite**. Le repos se lance tout seul et le téléphone vibre à la fin. Garde l'appli affichée : si tu l'éteins ou si tu changes d'appli, Android peut bloquer la vibration.
+- **Vidéos** : chaque exercice ajouté a un bouton **Voir la vidéo** (YouTube, il faut du réseau). Pour un exercice socle, touche **Ajouter la vidéo** et colle le lien que tu as reçu.
+- **Origine des exercices** : le lundi, mardi et mercredi, l'appli sépare les exercices socle et les ajouts. Choisis qui t'a donné les premiers : la réponse reste dans ton téléphone.
+- **Échauffement** : note-le en haut du premier exercice.
 - **Calendrier** : touche un jour pour voir la séance, la corriger ou la rattraper.
 - **Progression** : tes courbes, tes records et la prochaine charge à essayer.
 - **Corps** : poids, mensurations et 3 photos toutes les 2 semaines.
@@ -67,6 +70,6 @@ L'appli ne propose jamais de squat lourd à la barre ni de soulevé de terre. El
 
 ## Photos des exercices
 
-Elles viennent de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), version figée v1.1.0. L'appli les télécharge depuis `cdn.jsdelivr.net`, la seule adresse extérieure qu'elle contacte, et n'y envoie aucune de tes données. Elles ne sont pas copiées ici : usage personnel.
+Elles viennent de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), version figée v1.1.0. L'appli les télécharge depuis `cdn.jsdelivr.net`, la seule adresse extérieure qu'elle contacte toute seule, et n'y envoie aucune de tes données. Elles ne sont pas copiées ici : usage personnel. Les vidéos s'ouvrent dans YouTube seulement quand tu touches le bouton.
 
 fitLight ne remplace pas un avis médical. En cas de douleur, arrête-toi et parles-en à un professionnel.
