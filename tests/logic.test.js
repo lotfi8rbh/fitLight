@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
-import { PROGRAM, VARIANTS, CALENDAR } from '../js/program.js';
+import { PROGRAM, VARIANTS, CALENDAR, VIDEOS } from '../js/program.js';
 
 const all = Object.values(PROGRAM).flatMap(d => d.exercises);
 const find = id => all.find(e => e.id === id);
@@ -19,10 +19,10 @@ test('calendrier : début, fin, phases, repos', () => {
   assert.equal(L.dayInfo('2027-03-29').week, 14); // après le passage à l'heure d'été
 });
 test('mesures : que des dimanches, rappel jusqu’à la saisie', () => {
-  CALENDAR.measures.forEach(m => assert.equal(L.weekday(m), 0));
-  assert.equal(L.measureDue('2027-01-12', ['2026-12-27']), '2027-01-10');
+  CALENDAR.measures.slice(1).forEach(m => assert.equal(L.weekday(m), 0));
+  assert.equal(L.measureDue('2027-01-12', ['2026-12-28']), '2027-01-10');
   assert.equal(L.measureDue('2027-01-12', ['2027-01-11']), null);
-  assert.equal(L.measureDue('2027-01-09', ['2026-12-27']), null);
+  assert.equal(L.measureDue('2027-01-09', ['2026-12-28']), null);
 });
 test('statuts : sautée, férié sans pénalité, à venir', () => {
   assert.equal(L.dayStatus('2026-12-29', '2027-01-05'), 'missed');
@@ -68,8 +68,13 @@ test('programme cohérent', () => {
   all.forEach(e => { [...e.primary, ...e.secondary].forEach(m => assert.ok(L.MUSCLES[m], m)); e.variants.forEach(v => assert.ok(VARIANTS[v], v)); assert.ok(e.socle || e.variants.length, e.id); });
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(d => PROGRAM[d].exercises.length), [8, 9, 9, 6, 6, 6]);
 });
+test('une vidéo pour chaque ajout, aucune imposée aux exercices socle', () => {
+  all.forEach(e => assert.equal(!!VIDEOS[e.id], !e.socle, e.id));
+  Object.values(VIDEOS).forEach(v => assert.match(v, /^[\w-]{11}$/));
+});
 test('sauvegarde abîmée refusée', () => {
   assert.throws(() => L.checkBackup({}));
   assert.throws(() => L.checkBackup({ app: 'fitlight', version: 1, sessions: [{ id: 'x' }], body: [], photos: [] }));
+  assert.throws(() => L.checkBackup({ app: 'fitlight', version: 1, sessions: [], body: [], photos: [], videos: { a: 'javascript:alert(1)' } }));
   assert.ok(L.checkBackup({ app: 'fitlight', version: 1, sessions: [], body: [], photos: [], program: null }));
 });

@@ -71,6 +71,20 @@ export const VARIANTS = Object.fromEntries([
   ['v_mollets_assis', 'Mollets assis', 'Seated_Calf_Raise', ['mollets'], []],
 ].map(([id, name, photo, primary, secondary, body]) => [id, { id, name, photo, primary, secondary, body: !!body }]));
 
+// Vidéos YouTube : identifiant de l'exercice, puis identifiant de la vidéo.
+// Les exercices socle n'en ont pas ici : on colle leur lien dans l'appli.
+export const VIDEOS = {
+  l_curl_incline: 'wBvTNeXcbxQ', l_curl_marteau: 'CsZSbMuqDYw',
+  m_incline: '2pVSWJUuX3g', m_pec_deck: 'sxPEEESsY5Y', m_triceps_corde: '_6GHbJmMrZE',
+  me_releve: 'aAwWq4wHEoQ', me_crunch_poulie: 'VFINAHIeDUQ', me_planche: 'hoPwUu8vvvw',
+  j_tirage_vertical: '9PwgMtjj8tM', j_tirage_horizontal: 'I6SrsAub9No', j_rowing_haltere: '2P2TyrYyTmU',
+  j_pullover: 'a82yaj_i9XI', j_face_pull: '38wP7lWuQ2o', j_curl_ez: 'S_i3SEVgKWU',
+  v_couche: 'feWp7jZopI8', v_dips: 'ZzDqRHgcvcI', v_ecartes: 'xEk2ZITaTiY',
+  v_laterales: '5i_n7mgVH28', v_oiseau: 'KSnmMMDF_0E', v_barre_front: 'KL5Zdawq42M',
+  s_extension: 'axCZk-__AdM', s_presse: 'WkOQLZ45v54', s_leg_curl: 'jVyjWSIsv9s',
+  s_hip_thrust: '_NViOicaQb4', s_mollets: 'cC2IsZTeAAQ', s_crunch_inverse: 'oGZgY9aA2Go',
+};
+
 export const PROGRAM = {
   // Les clés sont les jours : 1 = lundi … 6 = samedi. Le dimanche (0) = repos.
   1: {
@@ -199,6 +213,6 @@ export const CALENDAR = {
   adaptation: [1, 2],
   decharge: [7, 12, 17],         // toutes les autres semaines = construction
   holidays: ['2027-01-01', '2027-03-29'],
-  measures: ['2026-12-27', '2027-01-10', '2027-01-24', '2027-02-07', '2027-02-21',
+  measures: ['2026-12-28', '2027-01-10', '2027-01-24', '2027-02-07', '2027-02-21',
     '2027-03-07', '2027-03-21', '2027-04-04', '2027-04-18', '2027-04-25'],
 };

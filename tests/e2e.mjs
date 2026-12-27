@@ -41,12 +41,17 @@ const text = s => page.locator(s).first().innerText();
 const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${n}.png` }); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, `${n} déborde : ${w}`); };
 const yes = () => page.locator('#confirm button[value="1"]').click();
 const ok = m => console.log('ok  ' + m);
-const dump = () => page.evaluate(async () => { const db = await import('./js/db.js'); const o = {}; for (const s of ['sessions', 'body', 'photos']) o[s] = await db.all(s); o.photos = await Promise.all(o.photos.map(async p => ({ id: p.id, size: p.blob.size, type: p.blob.type }))); o.program = (await db.get('settings', 'program'))?.value || null; return JSON.stringify(o); });
+const dump = () => page.evaluate(async () => { const db = await import('./js/db.js'); const o = {}; for (const s of ['sessions', 'body', 'photos']) o[s] = await db.all(s); o.photos = await Promise.all(o.photos.map(async p => ({ id: p.id, size: p.blob.size, type: p.blob.type }))); o.program = (await db.get('settings', 'program'))?.value || null; o.set = [(await db.get('settings', 'origin'))?.value, (await db.get('settings', 'videos'))?.value]; return JSON.stringify(o); });
 
 try {
   await open();
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await sim('2026-12-28');
+  await sim('2026-12-27'); assert.equal(await page.locator('.note', { hasText: 'Mesures' }).count(), 0); await act('start').click(); await page.locator('[data-ch=warm-min]').fill('15'); await page.locator('[data-ch=warm-min]').press('Tab');
+  assert.equal(await page.locator('.vid a').count(), 0); await act('video').click(); await page.locator('#vidform input').fill('javascript:1'); await page.locator('#vidform .btn').click(); assert.match(await text('#exerr'), /https/);
+  await page.locator('#vidform input').fill('https://example.com/v'); await page.locator('#vidform .btn').click(); await page.locator('.vid a[href="https://example.com/v"]').waitFor(); await page.evaluate(() => scrollTo(0, 0)); await shot('0-socle');
+  await act('goto', '[data-k="6"]').click(); await page.locator('.vid a[href*="youtube.com/watch"]').waitFor(); await page.locator('.vid').scrollIntoViewIfNeeded(); await shot('0b-video');
+  await page.reload(); await go('calendrier'); await page.locator('[data-d="2026-12-28"]').click(); assert.match(await text('#sheet'), /footing, 15 min/); await act('del-session').click(); await yes(); await page.waitForFunction(() => !document.querySelector('#sheet').open); ok('séance en avance, échauffement, vidéos');
+  await sim('2026-12-28'); await act('origin', '[data-o="Kiné"]').click(); await page.locator('h3', { hasText: 'Donnés par : kiné' }).waitFor(); await page.locator('#view h3.base').scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, 400)); await shot('0c-origine'); await page.evaluate(() => scrollTo(0, 0)); ok('origine des exercices affichée');
   assert.equal(await text('h1'), 'Tirage A'); assert.equal(await text('.sub'), 'semaine 1, adaptation'); await shot('1-aujourdhui'); await page.locator('.bodymap').scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, 250)); await shot('1b-muscles'); ok('28/12/2026 : Tirage A, semaine 1, adaptation');
   await sim('2027-01-03'); assert.equal(await text('h1'), 'Repos'); assert.match(await text('.hero'), /30 à 45 min/); await shot('2-repos'); ok('dimanche : repos et marche');
 
