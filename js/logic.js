@@ -183,8 +183,6 @@ export function searchDb(list, query, muscle) {
   return { results: ok, hidden: hits.length - ok.length };
 }
 
-export const isLink = u => { try { return new URL(u).protocol === 'https:'; } catch { return false; } };
-
 // ---- Vérification d'un fichier de sauvegarde (il remplace tout : on refuse s'il est abîmé) ----
 export function checkBackup(b) {
   if (!b || b.app !== 'fitlight' || b.version !== 1) throw new Error('Ce fichier n’est pas une sauvegarde fitLight.');
@@ -192,7 +190,7 @@ export function checkBackup(b) {
   const exOk = e => e && typeof e.id === 'string' && typeof e.name === 'string' && Array.isArray(e.primary) && Array.isArray(e.secondary) && [...e.primary, ...e.secondary].every(m => MUSCLES[m]) && num(e.min) && num(e.max) && num(e.start) && num(e.sets) && num(e.rest);
   const ok = Array.isArray(b.sessions) && b.sessions.every(s => isDate(s.id) && (!s.doneOn || isDate(s.doneOn)) && PHASES[s.phase] && Array.isArray(s.entries) && s.entries.length && s.entries.every(e => exOk(e.ex) && Array.isArray(e.sets) && e.sets.every(x => num(x.w) && num(x.r))))
     && b.sessions.every(s => s.warmup == null || (typeof s.warmup.type === 'string' && num(s.warmup.min)))
-    && (b.origin == null || typeof b.origin === 'string') && (b.videos == null || (typeof b.videos === 'object' && Object.values(b.videos).every(isLink)))
+    && (b.origin == null || typeof b.origin === 'string')
     && Array.isArray(b.body) && b.body.every(x => isDate(x.id) && ['weight', 'waist', 'chest', 'arm', 'thigh'].every(k => num(x[k])))
     && Array.isArray(b.photos) && b.photos.every(p => typeof p.id === 'string' && isDate(p.date) && ['face', 'profil', 'dos'].includes(p.pose) && /^data:image\/(jpeg|png|webp);base64,/.test(p.data))
     && (b.program == null || [1, 2, 3, 4, 5, 6].every(d => b.program[d] && typeof b.program[d].name === 'string' && Array.isArray(b.program[d].exercises) && b.program[d].exercises.every(exOk)));
