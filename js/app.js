@@ -1,8 +1,9 @@
-import { PROGRAM, VARIANTS, CALENDAR, VIDEOS } from './program.js';
+import { PROGRAM, VARIANTS, CALENDAR } from './program.js';
 import * as L from './logic.js';
 import * as db from './db.js';
 import { photoUrl, loadDb, downloadAll } from './photos.js';
 import { bodyMap } from './body-map.js';
+import { drawing } from './drawings.js';
 
 const $ = s => document.querySelector(s);
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -11,7 +12,7 @@ const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Sa
 const POSES = { face: 'Face', profil: 'Profil', dos: 'Dos' };
 const FIELDS = { weight: ['Poids', 'kg'], waist: ['Taille (tour de ventre)', 'cm'], chest: ['Poitrine', 'cm'], arm: ['Bras', 'cm'], thigh: ['Cuisse', 'cm'] };
 
-const S = { sessions: [], body: [], photos: [], program: PROGRAM, custom: false, origin: null, videos: {}, sim: null, lastBackup: null,
+const S = { sessions: [], body: [], photos: [], program: PROGRAM, custom: false, origin: null, sim: null, lastBackup: null,
   cur: null, setIdx: 0, timer: null, progEx: null, editDay: 1, bodyDate: null, cmp: { pose: 'face', a: null, b: null } };
 const today = () => S.sim || L.localDate();
 const sessionOf = d => S.sessions.find(s => s.id === d);
@@ -35,20 +36,18 @@ const urls = [];
 const blobUrl = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
 const muscleNames = l => l.map(m => L.MUSCLES[m]).join(', ');
 const chips = ex => `<div class="chips">${ex.primary.map(m => `<span class="chip main">${L.MUSCLES[m]}</span>`).join('')}${ex.secondary.map(m => `<span class="chip">${L.MUSCLES[m]}</span>`).join('')}</div>`;
-const top = (title, sub = '') => `<header class="top"><div><h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="round" data-act="glossary" aria-label="Explication des mots">?</button></header>`;
+const top = (title, sub = '', back = '') => `${back ? `<a class="back" href="#/${back}">‹ Retour</a>` : ''}<header class="top"><h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</header>`;
 const phasePill = p => `<span class="pill ${p}">${L.PHASES[p].name}</span>`;
 // Origine des exercices socle : choisie dans l'appli, gardée seulement dans le téléphone.
 const ORIGINS = ['Kiné', 'Coach', 'Moi'];
-const socleTitle = () => (S.origin === 'Moi' ? 'Mes exercices de base' : S.origin ? `Donnés par : ${S.origin.toLowerCase()}` : 'Exercices socle');
-const socleTag = () => `<span class="tag base">${h(S.origin === 'Moi' || !S.origin ? 'socle' : S.origin.toLowerCase())}</span>`;
+const baseName = () => (S.origin === 'Moi' ? 'Mes séances' : S.origin ? `Séances ${S.origin === 'Coach' ? 'du coach' : 'du kiné'}` : 'Séances de base');
+const socleTag = () => `<span class="tag base">${h(!S.origin || S.origin === 'Moi' ? 'base' : S.origin.toLowerCase())}</span>`;
 const isBase = d => S.program[d].exercises.some(e => e.socle);
-const videoOf = ex => S.videos[ex.id] || (VIDEOS[ex.id] ? `https://www.youtube.com/watch?v=${VIDEOS[ex.id]}` : '');
-const videoHtml = ex => { const v = videoOf(ex); return `<div class="vid">${v ? `<a class="btn ghost" href="${h(v)}" target="_blank" rel="noopener noreferrer">▶ Voir la vidéo</a>` : ''}<button class="${v ? 'link' : 'btn ghost'}" data-act="video" data-id="${h(ex.id)}">${v ? 'Changer la vidéo' : 'Ajouter la vidéo'}</button></div>`; };
-// Liste en deux groupes : les exercices socle, puis les ajouts.
-function grouped(items, line) {
-  const a = items.filter(x => x.ex.socle), b = items.filter(x => !x.ex.socle), ol = l => `<ol class="list">${l.map(line).join('')}</ol>`;
-  return a.length ? `<h3 class="base">${h(socleTitle())}</h3>${ol(a)}${b.length ? `<h3>Ajouts</h3>${ol(b)}` : ''}` : ol(b);
-}
+// Les jours de base : seuls les exercices socle font la séance, les ajouts sont un bonus facultatif.
+const mainOf = l => (l.some(e => e.socle) ? l.filter(e => e.socle) : l);
+const bonusOf = l => (l.some(e => e.socle) ? l.filter(e => !e.socle) : []);
+const thumb = ex => `<span class="thumb">${ex.photo ? `<img loading="lazy" src="${photoUrl(ex.photo, 0)}" crossorigin="anonymous" alt="">` : drawing(ex.id, 1)}</span>`;
+const exLine = (ex, info) => `<li>${thumb(ex)}<div><b>${h(ex.name)}</b><span class="muted">${info}</span></div></li>`;
 const sugFor = (ex, phase, skipId) => L.suggest(ex, L.historyOf(S.sessions, ex.id, today(), skipId), phase, today());
 
 function dayMuscles(exs) {
@@ -58,42 +57,65 @@ function dayMuscles(exs) {
 const mapCard = exs => { const [p, s] = dayMuscles(exs); return `<section class="card"><h2>Muscles du jour</h2>${bodyMap(p, s)}
   <p class="legend"><i class="dot m1"></i>Principal : ${muscleNames(p) || 'aucun'}</p>${s.length ? `<p class="legend muted"><i class="dot m2"></i>Secondaire : ${muscleNames(s)}</p>` : ''}</section>`; };
 
-// ---------- Aujourd'hui ----------
-function viewToday() {
-  const t = today(), i = L.dayInfo(t), s = sessionOf(t);
-  let out = '';
-  const due = L.measureDue(t, [...S.body.map(b => b.id), ...S.photos.map(p => p.date)]);
-  if (due) out += `<a class="card note" href="#/corps"><b>Mesures et photos à faire</b><span>Prévues le ${L.fmt(due, { day: 'numeric', month: 'long' })}. 5 minutes, puis tu es tranquille 2 semaines.</span></a>`;
-  const done = S.sessions.filter(x => x.status === 'done').length;
-  if (done && (!S.lastBackup || L.diffDays(S.lastBackup, L.localDate()) >= 14)) out += `<a class="card note soft" href="#/reglages"><b>Pense à sauvegarder</b><span>Tes données n’existent que dans ce téléphone. Exporte-les depuis les Réglages.</span></a>`;
-  const act = S.sessions.find(x => x.status === 'active' && x.id !== t);
-  if (act) out += `<a class="card note soft" href="#/seance/${act.id}"><b>Séance non terminée</b><span>${h(act.name)}, ${L.fmt(act.id)}. Touche pour la reprendre.</span></a>`;
-  const date = cap(L.fmt(t));
-
-  if (i.state === 'before') return top('Bientôt le départ', date) + out + `<section class="card hero"><p class="big">Ton programme commence ${i.daysLeft === 1 ? 'demain' : `dans ${i.daysLeft} jours`}.</p>
-    <p>Première séance : <b>${h(S.program[1].name)}</b>, ${L.fmt(CALENDAR.start)}. Mesures et photos de départ : ${L.fmt(CALENDAR.measures[0])}, le matin. D’ici là, télécharge les photos des exercices en Wi-Fi.</p>
-    ${i.daysLeft === 1 && !sessionOf(CALENDAR.start) ? `<button class="btn" data-act="start" data-d="${CALENDAR.start}">Faire cette séance dès aujourd’hui</button>` : ''}${sessionOf(CALENDAR.start)?.status === 'done' ? '<p class="big ok">Séance faite en avance</p>' : ''}<button class="btn ghost" data-act="dl-photos">Télécharger les photos</button><p id="dl" class="muted"></p></section>`;
-  if (i.state === 'after') return top('Programme terminé', date) + out + `<section class="card hero"><p class="big">17 semaines, ${done} séances faites.</p><p>Compare tes photos du début et de la fin.</p><a class="btn" href="#/corps">Voir mon avant / après</a></section>`;
-  if (i.state === 'rest') return top('Repos', `${date}, semaine ${i.week}, ${L.PHASES[i.phase].name.toLowerCase()}`) + out + `<section class="card hero"><p class="big">Marche 30 à 45 min</p><p>Pas de musculation aujourd’hui. Tes muscles se construisent pendant le repos : marche à un rythme où tu peux encore parler.</p></section>
-    <section class="card"><h2>Demain</h2><p>${L.dayInfo(L.addDays(t, 1)).state === 'train' ? `${h(S.program[1].name)} : ${h(S.program[1].focus)}` : 'Le programme est terminé, bravo.'}</p></section>`;
-
-  const d = S.program[i.weekday], ph = L.PHASES[i.phase];
-  const exs = s ? s.entries.map(e => e.ex) : d.exercises;
-  out = top(h(d.name), `semaine ${i.week}, ${ph.name.toLowerCase()}`) + out;
-  if (i.holiday && !s) out += `<section class="card note soft"><b>Jour férié</b><span>Tu peux sauter cette séance, elle ne comptera pas comme manquée.</span></section>`;
-  if (!S.origin && isBase(i.weekday)) out += `<section class="card"><b>Qui t’a donné les exercices socle ?</b><p class="muted">L’appli l’affichera à côté. Ta réponse reste dans ce téléphone.</p><div class="seg">${ORIGINS.map(o => `<button data-act="origin" data-o="${o}">${o}</button>`).join('')}</div></section>`;
-  const btn = !s ? `<button class="btn xl" data-act="start" data-d="${t}">Commencer</button>`
-    : s.status === 'active' ? `<a class="btn xl" href="#/seance/${t}">Reprendre la séance</a>`
-      : `<p class="big ok">Séance faite</p><button class="btn ghost" data-act="day" data-d="${t}">Voir le détail</button>`;
-  out += `<section class="card hero"><p class="muted">${date}</p><p class="big">${h(cap(d.focus))}</p>${btn}</section>
-    <section class="card">${phasePill(i.phase)}<p>${ph.text}</p><p class="muted">Effort : ${ph.rir}. <button class="link" data-act="glossary">C’est quoi ?</button></p></section>`;
-  out += mapCard(exs);
-  out += `<section class="card"><h2>${exs.length} exercices</h2>${grouped(exs.map((ex, n) => ({ ex, n })), ({ ex: e, n }) => {
-    const sets = s ? s.entries[n].sets.length : L.targetSets(e, i.phase), g = s ? s.entries[n].sug : sugFor(e, i.phase);
-    return `<li><div><b>${h(e.name)}</b><span class="muted">${L.targetText(e, sets)}${g?.weight ? `, ${L.kg(g.weight)} kg` : ''}</span></div></li>`;
-  })}</section>`;
-  return out;
+// ---------- Séance du jour ----------
+function notices(t) {
+  const act = S.sessions.find(x => x.status === 'active' && x.id !== t && L.diffDays(x.doneOn, t) <= 7);
+  if (act) return `<a class="line" href="#/seance/${act.id}"><b>Séance en cours : ${h(act.name)}</b><span>Reprendre ›</span></a>`;
+  if (L.measureDue(t, [...S.body.map(b => b.id), ...S.photos.map(p => p.date)])) return '<a class="line" href="#/corps"><b>Mesures et photos à faire</b><span>Ouvrir ›</span></a>';
+  const done = S.sessions.some(x => x.status === 'done' && L.diffDays(x.doneOn, t) >= 14);
+  if (done && (!S.lastBackup || L.diffDays(S.lastBackup, L.localDate()) >= 14)) return '<a class="line" href="#/reglages"><b>Pense à sauvegarder tes données</b><span>Ouvrir ›</span></a>';
+  return '';
 }
+function startBtn(d, s) {
+  if (!s) return `<button class="btn xl" data-act="start" data-d="${d}">▶ Commencer la séance</button>`;
+  return s.status === 'active' ? `<a class="btn xl" href="#/seance/${d}">▶ Reprendre la séance</a>` : '<p class="big ok">✓ Séance faite</p>';
+}
+function exList(d, s) {
+  const i = L.dayInfo(d), l = S.program[i.weekday].exercises;
+  if (s) return `<ol class="list">${s.entries.map(e => exLine(e.ex, e.sets.filter(y => y.done).map(y => setLabel(e.ex, y)).join(' · ') || L.targetText(e.ex, e.sets.length))).join('')}</ol>`;
+  const bonus = bonusOf(l);
+  return `<ol class="list">${mainOf(l).map(e => { const g = sugFor(e, i.phase); return exLine(e, `${L.targetText(e, L.targetSets(e, i.phase))}${g.weight ? `, ${L.kg(g.weight)} kg` : ''}`); }).join('')}</ol>${bonus.length ? `<p class="muted pad">Bonus à la fin, si tu veux : ${h(bonus.map(e => e.name).join(', '))}.</p>` : ''}`;
+}
+const allPrograms = '<a class="btn ghost" href="#/programme">Voir toutes mes séances</a>';
+function viewToday() {
+  const t = today(), i = L.dayInfo(t), s = sessionOf(t), date = cap(L.fmt(t));
+  if (i.state === 'before') return top('Bientôt le départ', date) + `<p class="big">Ton programme commence ${i.daysLeft === 1 ? 'demain' : `dans ${i.daysLeft} jours`}.</p>${allPrograms}`;
+  if (i.state === 'after') return top('Programme terminé', date) + '<p class="big">17 semaines, bravo.</p><a class="btn" href="#/corps">Voir mon avant / après</a>';
+  if (i.state === 'rest') return top('Repos', `${date}, semaine ${i.week}`) + `${notices(t)}<section class="card"><p class="big">Marche 30 à 45 min</p><p>Pas de musculation aujourd’hui.</p></section>${allPrograms}`;
+  const d = S.program[i.weekday];
+  return top(h(s?.name || d.name), `semaine ${i.week}, ${L.PHASES[i.phase].name.toLowerCase()}`)
+    + `<p class="focus">${isBase(i.weekday) ? socleTag() : ''}${h(cap(d.focus))}</p>${i.holiday && !s ? '<p class="muted">Jour férié : tu peux sauter cette séance.</p>' : ''}${startBtn(t, s)}${notices(t)}${exList(t, s)}${allPrograms}`;
+}
+
+// ---------- Programme : les séances de la semaine ----------
+function weekStart() {
+  const i = L.dayInfo(today());
+  return L.addDays(CALENDAR.start, ((i.week || (i.state === 'after' ? CALENDAR.weeks : 1)) - 1) * 7);
+}
+function viewProgram() {
+  const a = weekStart(), t = today(), w = L.dayInfo(a);
+  const row = k => {
+    const d = L.addDays(a, k - 1), p = S.program[k], st = L.dayStatus(d, t, sessionOf(d)), x = mainOf(p.exercises);
+    return `<a class="sess ${d === t ? 'now' : ''}" href="#/jour/${d}">${x[0] ? thumb(x.find(y => y.photo) || x[0]) : '<span class="thumb"></span>'}<div><b>${DAYS[k]}${d === t ? ', aujourd’hui' : ''}</b><span>${h(cap(p.focus))}</span><span class="muted">${h(p.name)}, ${x.length} exercices</span></div><i class="${st}">${st === 'done' ? '✓' : '›'}</i></a>`;
+  };
+  const base = [1, 2, 3, 4, 5, 6].filter(isBase), rest = [1, 2, 3, 4, 5, 6].filter(k => !isBase(k));
+  return top('Mon programme', `semaine ${w.week} sur ${CALENDAR.weeks}`) + `<p>Touche une séance pour l’ouvrir.</p>${base.length ? `<h2 class="sec">${h(baseName())}</h2>${base.map(row).join('')}` : ''}${rest.length ? `<h2 class="sec">Séances muscu</h2>${rest.map(row).join('')}` : ''}<p class="muted pad">Dimanche : repos, marche de 30 à 45 min.</p>`;
+}
+function viewDay(d) {
+  if (!L.isDate(d)) return viewProgram();
+  const i = L.dayInfo(d), s = sessionOf(d), st = L.dayStatus(d, today(), s), back = d >= weekStart() && d <= L.addDays(weekStart(), 6) ? 'programme' : 'calendrier';
+  if (i.state !== 'train') return top(i.state === 'rest' ? 'Repos' : 'Hors programme', cap(L.fmt(d)), back) + (i.state === 'rest' ? '<p class="big">Marche 30 à 45 min</p>' : '') + (i.measure ? '<p class="muted pad">Jour de mesures et de photos.</p>' : '');
+  const p = S.program[i.weekday], can = s || d <= L.addDays(weekStart(), 6);
+  let x = top(h(s?.name || p.name), `${cap(L.fmt(d))}, semaine ${i.week}`, back) + `<p class="focus">${isBase(i.weekday) ? socleTag() : ''}${h(cap(p.focus))}</p>${can ? startBtn(d, s) : ''}`;
+  if (st === 'missed') x += '<p class="muted">Séance sautée : tu peux la rattraper.</p>';
+  if (i.holiday) x += '<p class="muted">Jour férié : tu peux la sauter sans pénalité.</p>';
+  if (s?.warmup?.min) x += `<p>Échauffement : ${h(s.warmup.type.toLowerCase())}, ${L.kg(s.warmup.min)} min</p>`;
+  x += exList(d, s) + mapCard(s ? s.entries.map(e => e.ex) : mainOf(p.exercises));
+  if (s) x += `${s.status === 'done' ? `<a class="btn ghost" href="#/seance/${d}">Corriger cette séance</a>` : ''}<button class="btn ghost" data-act="del-session" data-d="${d}">Supprimer cette séance</button>`;
+  return x;
+}
+const viewMore = () => top('Suivi') + [['calendrier', 'Calendrier', 'Les 17 semaines'], ['progression', 'Progression', 'Mes charges et mes records'], ['corps', 'Corps', 'Poids, mesures, photos'], ['reglages', 'Réglages', 'Programme, photos, sauvegarde']]
+  .map(([k, n, t]) => `<a class="menu" href="#/${k}"><div><b>${n}</b><span class="muted">${t}</span></div><i>›</i></a>`).join('') + '<button class="menu" data-act="glossary"><div><b>Les mots expliqués</b><span class="muted">Série, charge, décharge…</span></div><i>›</i></button>';
 
 // ---------- Séance ----------
 async function start(d) {
@@ -102,7 +124,7 @@ async function start(d) {
   if (i.state !== 'train') return;
   const day = S.program[i.weekday];
   if (!day.exercises.length) return toast('Cette séance est vide. Ajoute des exercices dans les Réglages.');
-  const s = { id: d, name: day.name, week: i.week, phase: i.phase, status: 'active', doneOn: today(), idx: 0, entries: day.exercises.map(e => newEntry(e, i.phase, d)) };
+  const s = { id: d, name: day.name, week: i.week, phase: i.phase, status: 'active', doneOn: today(), idx: 0, entries: mainOf(day.exercises).map(e => newEntry(e, i.phase, d)) };
   await db.put('sessions', s);
   S.sessions.push(s);
   navigator.storage?.persist?.().catch(() => {});
@@ -118,41 +140,46 @@ const entry = () => S.cur.entries[S.cur.idx];
 const nextUndone = e => e.sets.findIndex(x => !x.done);
 
 function photosHtml(ex) {
-  if (!ex.photo) return '';
-  return `<div class="shots" tabindex="0" aria-label="Photos de l’exercice">${['Départ', 'Arrivée'].map((l, n) => `<figure><img src="${photoUrl(ex.photo, n)}" crossorigin="anonymous" alt="${l} : ${h(ex.name)}" width="750" height="500"><figcaption>${l}${n ? '' : ' <span>fais glisser</span>'}</figcaption></figure>`).join('')}</div>`;
+  const pic = n => (ex.photo ? `<img src="${photoUrl(ex.photo, n)}" crossorigin="anonymous" alt="">` : drawing(ex.id, n));
+  if (!pic(0)) return '';
+  return `<button class="shots" data-act="shot" aria-label="Photos de l’exercice, départ et arrivée. Touche pour arrêter sur une photo.">${['Départ', 'Arrivée'].map((l, n) => `<span class="shot">${pic(n)}<em>${l}</em></span>`).join('')}</button>`;
 }
 function viewSession(d) {
   const s = sessionOf(d);
   if (!s) { go(''); return ''; }
   if (S.cur !== s) S.cur = s;
   s.idx = Math.min(Math.max(s.idx || 0, 0), s.entries.length - 1);
-  const e = entry(), ex = e.ex, n = s.entries.length;
-  const u = nextUndone(e); S.setIdx = u < 0 ? e.sets.length - 1 : u;
-  const ph = L.PHASES[s.phase];
-  return `<header class="sbar"><a class="round" href="#/" aria-label="Quitter l’écran de séance">‹</a>
-    <div class="dots">${s.entries.map((x, k) => `<button data-act="goto" data-k="${k}" aria-label="Exercice ${k + 1}" class="${k === s.idx ? 'cur' : ''} ${nextUndone(x) < 0 ? 'full' : x.sets.some(y => y.done) ? 'part' : ''}"></button>`).join('')}</div><span class="count">${s.idx + 1}/${n}</span></header>
+  const e = entry(), ex = e.ex, n = s.entries.length, u = nextUndone(e), g = e.sug;
+  S.setIdx = u < 0 ? e.sets.length - 1 : u;
+  return `<header class="sbar"><a class="quit" href="#/">‹ Quitter</a><b class="count">Exercice ${s.idx + 1} sur ${n}</b></header>
+  <div class="dots">${s.entries.map((x, k) => `<button data-act="goto" data-k="${k}" aria-label="Exercice ${k + 1}" class="${k === s.idx ? 'cur' : ''} ${nextUndone(x) < 0 ? 'full' : x.sets.some(y => y.done) ? 'part' : ''}"></button>`).join('')}</div>
   <section class="exo">${photosHtml(ex)}
-    ${ex.socle ? socleTag() : ''}<h1>${h(ex.name)}</h1>${chips(ex)}
-    <p class="goal"><b>${L.targetText(ex, e.sets.length)}</b><span>repos ${ex.rest} s</span></p>
-    <div class="card sug ${e.sug.kind}"><b>${h(e.sug.text)}</b>${e.sug.help ? `<p>${h(e.sug.help)}</p>` : ''}${e.sug.plateau ? `<p class="warn">Plateau : même charge depuis 3 semaines. Dors plus, allonge le repos, ou essaie une variante.</p>` : ''}</div>
-    ${s.idx ? '' : `<div class="card"><b>Échauffement</b><div class="row2"><label class="field">Type<select data-ch="warm-type">${WARM.map(w => `<option ${s.warmup?.type === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label><label class="field">Minutes<input data-ch="warm-min" type="text" inputmode="numeric" autocomplete="off" placeholder="10" value="${s.warmup?.min ?? ''}"></label></div></div>`}
+    <h1>${h(ex.name)}</h1>
+    <p class="goal"><b>${L.targetText(ex, e.sets.length)}</b> <span class="sug ${g.kind}">${h(g.text)}</span></p>
+    ${g.plateau ? '<p class="warn">Même charge depuis 3 semaines : essaie une variante.</p>' : ''}
     <div id="sets"></div>
-    <details class="card" open><summary>Comment faire</summary><p>${h(ex.cue)}</p>${ex.hint ? `<p>Charge : ${h(ex.hint)}.</p>` : ''}<p class="muted">Effort : ${ex.socle ? 'comme d’habitude, sans forcer' : ph.rir}.</p></details>
-    ${videoHtml(ex)}
-    ${ex.socle ? '<p class="muted pad">Exercice socle : l’appli n’y change rien. Il se modifie seulement dans les Réglages.</p>' : (ex.variants.length || e.origin) ? '<button class="btn ghost" data-act="variants">Remplacer par une variante</button>' : ''}
-    <div class="row2"><button class="btn ghost" data-act="goto" data-k="${s.idx - 1}" ${s.idx ? '' : 'disabled'}>Précédent</button><button class="btn ghost" data-act="${s.idx < n - 1 ? 'goto' : 'finish'}" data-k="${s.idx + 1}">${s.idx < n - 1 ? 'Suivant' : 'Terminer'}</button></div>
+    <details class="card"><summary>Aide</summary><p>${h(ex.cue)}</p>${g.help ? `<p>${h(g.help)}</p>` : ''}${ex.hint ? `<p>Charge : ${h(ex.hint)}.</p>` : ''}<p>Repos entre les séries : ${ex.rest} s.</p><p>Effort : ${ex.socle ? 'comme d’habitude, sans forcer' : L.PHASES[s.phase].rir}.</p>${chips(ex)}
+      ${ex.socle ? '' : ex.variants.length || e.origin ? '<button class="btn ghost" data-act="variants">Remplacer par une variante</button>' : ''}</details>
+    ${s.idx ? '' : `<details class="card" ${s.warmup ? 'open' : ''}><summary>Noter mon échauffement</summary><div class="row2"><label class="field">Type<select data-ch="warm-type">${WARM.map(w => `<option ${s.warmup?.type === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label><label class="field">Minutes<input data-ch="warm-min" type="text" inputmode="numeric" autocomplete="off" placeholder="10" value="${s.warmup?.min ?? ''}"></label></div></details>`}
+    <div class="row2">${s.idx ? `<button class="btn ghost" data-act="goto" data-k="${s.idx - 1}">Précédent</button>` : '<span></span>'}<button class="btn ghost" data-act="${s.idx < n - 1 ? 'goto' : 'finish'}" data-k="${s.idx + 1}">${s.idx < n - 1 ? 'Suivant' : 'Terminer'}</button></div>
   </section><div class="dock"><div id="timer"></div><div id="main"></div></div>`;
+}
+const bonusLeft = () => { const k = L.dayInfo(S.cur.id).weekday, have = S.cur.entries.map(e => (e.origin || e.ex).id); return S.cur.status === 'active' && S.cur.entries.some(e => e.ex.socle) ? bonusOf(S.program[k].exercises).filter(e => !have.includes(e.id)) : []; };
+async function addBonus() {
+  const k = S.cur.entries.length;
+  S.cur.entries.push(...bonusLeft().map(e => newEntry(e, S.cur.phase, S.cur.id)));
+  S.cur.idx = k; await saveCur(); render();
 }
 const setLabel = (ex, x) => `${x.w ? `${L.kg(x.w)} kg` : x.w === 0 ? (ex.body ? 'corps' : '0 kg') : '? kg'} x ${x.r ?? '?'}${ex.unit === 's' ? ' s' : ''}`;
 function drawSets() {
   const e = entry(), ex = e.ex, unit = ex.unit === 's' ? 'secondes' : ex.unit === 'tours' ? 'rép. par tour' : 'répétitions';
   const step = (f, v, label, by) => `<div class="step"><label for="i-${f}">${label}</label><div><button data-act="step" data-f="${f}" data-by="-${by}" aria-label="Moins">−</button><input id="i-${f}" data-f="${f}" type="text" inputmode="decimal" autocomplete="off" value="${v == null ? '' : L.kg(v)}" placeholder="?"><button data-act="step" data-f="${f}" data-by="${by}" aria-label="Plus">+</button></div></div>`;
-  $('#sets').innerHTML = e.sets.map((x, k) => k === S.setIdx
-    ? `<div class="set on ${x.done ? 'done' : ''}"><p><b>${ex.unit === 'tours' ? 'Tour' : 'Série'} ${k + 1}</b>${x.done ? '<button class="link" data-act="undo">Annuler cette série</button>' : ''}</p><div class="steps">${step('w', x.w, ex.body ? 'kg ajoutés' : 'charge (kg)', 1)}${step('r', x.r, unit, ex.unit === 's' ? 5 : 1)}</div></div>`
-    : `<button class="set ${x.done ? 'done' : ''}" data-act="pick" data-k="${k}"><b>${ex.unit === 'tours' ? 'Tour' : 'Série'} ${k + 1}</b><span>${setLabel(ex, x)}</span><i>${x.done ? 'faite' : 'à faire'}</i></button>`).join('');
-  const last = S.cur.idx === S.cur.entries.length - 1;
+  const x = e.sets[S.setIdx], word = ex.unit === 'tours' ? 'Tour' : 'Série';
+  $('#sets').innerHTML = `<div class="set on ${x.done ? 'done' : ''}"><p><b>${word} ${S.setIdx + 1} sur ${e.sets.length}</b>${x.done ? '<button class="link" data-act="undo">Annuler</button>' : ''}</p><div class="steps">${step('w', x.w, ex.body ? 'kg ajoutés' : 'charge (kg)', 1)}${step('r', x.r, unit, ex.unit === 's' ? 5 : 1)}</div></div>
+    <div class="pills">${e.sets.map((y, k) => `<button class="set ${y.done ? 'done' : ''} ${k === S.setIdx ? 'cur' : ''}" data-act="pick" data-k="${k}" aria-label="${word} ${k + 1}, ${y.done ? 'faite' : 'à faire'}"><b>${y.done ? '✓' : k + 1}</b><span>${setLabel(ex, y)}</span></button>`).join('')}</div>`;
+  const last = S.cur.idx === S.cur.entries.length - 1, bonus = last ? bonusLeft().length : 0;
   $('#main').innerHTML = nextUndone(e) < 0
-    ? `<button class="btn xl ok" data-act="${last ? 'finish' : 'goto'}" data-k="${S.cur.idx + 1}">${last ? 'Terminer la séance' : 'Exercice suivant'}</button>`
+    ? `<button class="btn xl ok" data-act="${last ? 'finish' : 'goto'}" data-k="${S.cur.idx + 1}">${last ? 'Terminer la séance' : 'Exercice suivant'}</button>${bonus ? `<button class="btn ghost" data-act="bonus">Faire le bonus (${bonus} exercices)</button>` : ''}`
     : `<button class="btn xl" data-act="done-set">Série faite</button>`;
   const dot = document.querySelectorAll('.dots button')[S.cur.idx];
   dot?.classList.toggle('full', nextUndone(e) < 0); dot?.classList.toggle('part', nextUndone(e) >= 0 && e.sets.some(y => y.done));
@@ -252,30 +279,12 @@ function viewCalendar() {
     const days = Array.from({ length: 7 }, (_, k) => {
       const d = L.addDays(a, k), st = L.dayStatus(d, t, sessionOf(d)), i = L.dayInfo(d);
       if (st in count) count[st]++;
-      return `<button class="day ${st} ${d === t ? 'now' : ''}" data-act="day" data-d="${d}" aria-label="${L.fmt(d)}, ${STATUS[st]}${i.measure ? ', mesures' : ''}"><span>${+d.slice(8)}</span><b>${MARK[st]}</b>${i.measure ? '<i></i>' : ''}</button>`;
+      return `<a class="day ${st} ${d === t ? 'now' : ''}" href="#/jour/${d}" data-d="${d}" aria-label="${L.fmt(d)}, ${STATUS[st]}${i.measure ? ', mesures' : ''}"><span>${+d.slice(8)}</span><b>${MARK[st]}</b>${i.measure ? '<i></i>' : ''}</a>`;
     }).join('');
     return `<section class="week ${now === w + 1 ? 'now' : ''}" id="w${w + 1}"><p><b>S${w + 1}</b><span class="muted">${L.fmt(a, o)} au ${L.fmt(L.addDays(a, 6), o)}</span>${phasePill(ph)}</p><div class="days">${days}</div></section>`;
   }).join('');
-  return top('Calendrier', `${count.done} faite${count.done > 1 ? 's' : ''}, ${count.missed} sautée${count.missed > 1 ? 's' : ''}`) + `<p class="key">${[['done', '✓', 'faite'], ['missed', '✕', 'sautée'], ['free', 'F', 'férié'], ['todo', '', 'à venir'], ['mes', '', 'mesures']].map(([c, m, t]) => `<span class="kk"><span class="k ${c}">${m}</span>${t}</span>`).join(' ')}</p>
+  return top('Calendrier', `${count.done} faite${count.done > 1 ? 's' : ''}, ${count.missed} sautée${count.missed > 1 ? 's' : ''}`, 'suivi') + `<p class="key">${[['done', '✓', 'faite'], ['missed', '✕', 'sautée'], ['free', 'F', 'férié'], ['todo', '', 'à venir'], ['mes', '', 'mesures']].map(([c, m, t]) => `<span class="kk"><span class="k ${c}">${m}</span>${t}</span>`).join(' ')}</p>
   <div class="days heads">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>${weeks}`;
-}
-function daySheet(d) {
-  const i = L.dayInfo(d), s = sessionOf(d), st = L.dayStatus(d, today(), s);
-  let x = `<h2>${cap(L.fmt(d))}</h2>`;
-  if (i.week) x += `<p>Semaine ${i.week} ${phasePill(i.phase)}</p>`;
-  if (i.holiday) x += '<p>Jour férié : tu peux sauter la séance sans pénalité.</p>';
-  if (i.measure) x += '<p><b>Jour de mesures et de photos.</b></p>';
-  if (i.state === 'rest') x += '<p>Repos, marche de 30 à 45 min.</p>';
-  if (i.state === 'train') {
-    const day = S.program[i.weekday];
-    x += `<p class="big">${h(s?.name || day.name)}</p><p class="muted">${cap(STATUS[st])}${s && s.doneOn !== d ? `, le ${L.fmt(s.doneOn)}` : ''}</p>`;
-    if (s?.warmup?.min) x += `<p>Échauffement : ${h(s.warmup.type.toLowerCase())}, ${L.kg(s.warmup.min)} min</p>`;
-    x += s ? grouped(s.entries, e => `<li><div><b>${h(e.ex.name)}</b><span class="muted">${e.sets.filter(y => y.done).map(y => setLabel(e.ex, y)).join(' · ') || 'pas fait'}</span></div></li>`)
-      : grouped(day.exercises.map(ex => ({ ex })), ({ ex: e }) => `<li><div><b>${h(e.name)}</b><span class="muted">${L.targetText(e, L.targetSets(e, i.phase))}</span></div></li>`);
-    if (s) x += `<a class="btn" href="#/seance/${d}">${s.status === 'done' ? 'Corriger cette séance' : 'Reprendre'}</a><button class="btn ghost" data-act="del-session" data-d="${d}">Supprimer cette séance</button>`;
-    else if (d <= today()) x += `<button class="btn" data-act="start" data-d="${d}">${d === today() ? 'Commencer' : 'Rattraper cette séance'}</button>`;
-  }
-  sheet(x);
 }
 
 // ---------- Progression ----------
@@ -303,7 +312,7 @@ function viewProgress() {
     S.progEx = known.has(recent?.ex.id) ? recent.ex.id : known.keys().next().value;
   }
   const ex = known.get(S.progEx);
-  let x = top('Progression') + `<label class="field">Exercice<select data-ch="prog">${groups.map(([n, l]) => `<optgroup label="${h(n)}">${l.map(e => `<option value="${h(e.id)}" ${e.id === S.progEx ? 'selected' : ''}>${h(e.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  let x = top('Progression', '', 'suivi') + `<label class="field">Exercice<select data-ch="prog">${groups.map(([n, l]) => `<optgroup label="${h(n)}">${l.map(e => `<option value="${h(e.id)}" ${e.id === S.progEx ? 'selected' : ''}>${h(e.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
   if (!ex) return x + '<p class="card">Ton programme est vide.</p>';
   const hist = L.historyOf(S.sessions, ex.id, today()), g = sugFor(ex, L.dayInfo(today()).phase || 'construction'), rec = L.records(hist);
   x += `<section class="card sug ${g.kind}"><b>${h(g.text)}</b>${g.help ? `<p>${h(g.help)}</p>` : ''}${ex.socle ? '<p class="muted">Exercice socle : l’appli ne propose jamais d’augmenter. C’est toi qui décides.</p>' : ''}${g.plateau ? '<p class="warn">Plateau : même charge depuis 3 semaines.</p>' : ''}</section>`;
@@ -320,7 +329,7 @@ function viewProgress() {
 function viewBody() {
   const t = today(), d = S.bodyDate || t, cur = S.body.find(b => b.id === d) || {};
   const due = L.measureDue(t, [...S.body.map(b => b.id), ...S.photos.map(p => p.date)]), next = L.nextMeasure(t);
-  let x = top('Corps', due ? 'Mesures et photos à faire' : next ? `Prochaines mesures : ${L.fmt(next)}` : '');
+  let x = top('Corps', due ? 'Mesures et photos à faire' : next ? `Prochaines mesures : ${L.fmt(next)}` : '', 'suivi');
   if (due) x += `<section class="card note"><b>C’est le moment</b><span>Le matin, à jeun, même lumière, même distance. Mètre ruban à plat, sans serrer.</span></section>`;
   x += `<section class="card"><label class="field">Date<input type="date" data-ch="bodydate" value="${d}" max="${t}"></label>
     <form id="bodyform">${Object.entries(FIELDS).map(([k, [n, u]]) => `<label class="field inline"><span>${n}</span><span><input name="${k}" type="text" inputmode="decimal" autocomplete="off" value="${cur[k] == null ? '' : L.kg(cur[k])}" placeholder="–"> ${u}</span></label>`).join('')}<button class="btn">Enregistrer les mesures</button></form></section>`;
@@ -357,9 +366,9 @@ async function addPhoto(file, pose) {
 // ---------- Réglages ----------
 function viewSettings() {
   const day = S.program[S.editDay];
-  return top('Réglages') + `<section class="card"><h2>Mon programme</h2><div class="seg">${[1, 2, 3, 4, 5, 6].map(k => `<button data-act="edit-day" data-k="${k}" class="${k === S.editDay ? 'on' : ''}" aria-label="${DAYS[k]}">${DAYS[k].slice(0, 3)}</button>`).join('')}</div>
+  return top('Réglages', '', 'suivi') + `<section class="card"><h2>Mon programme</h2><div class="seg">${[1, 2, 3, 4, 5, 6].map(k => `<button data-act="edit-day" data-k="${k}" class="${k === S.editDay ? 'on' : ''}" aria-label="${DAYS[k]}">${DAYS[k].slice(0, 3)}</button>`).join('')}</div>
     <p><b>${h(day.name)}</b> <span class="muted">${h(day.focus)}</span></p>
-    ${isBase(S.editDay) ? `<label class="field">Exercices socle donnés par<select data-ch="origin"><option value="">non précisé</option>${ORIGINS.map(o => `<option ${o === S.origin ? 'selected' : ''}>${o}</option>`).join('')}</select></label>` : ''}
+    ${isBase(S.editDay) ? `<label class="field">Qui m’a donné ces exercices<select data-ch="origin"><option value="">non précisé</option>${ORIGINS.map(o => `<option ${o === S.origin ? 'selected' : ''}>${o}</option>`).join('')}</select></label>` : ''}
     <ul class="edit">${day.exercises.map((e, n) => `<li><button class="name" data-act="edit-ex" data-n="${n}"><b>${h(e.name)}</b><span class="muted">${L.targetText(e)}, repos ${e.rest} s</span>${e.socle ? socleTag() : ''}</button><button class="mv" data-act="move" data-n="${n}" data-by="-1" ${n ? '' : 'disabled'} aria-label="Monter ${h(e.name)}">↑</button><button class="mv" data-act="move" data-n="${n}" data-by="1" ${n < day.exercises.length - 1 ? '' : 'disabled'} aria-label="Descendre ${h(e.name)}">↓</button></li>`).join('')}</ul>
     <button class="btn" data-act="add-ex">Ajouter un exercice</button>${S.custom ? '<button class="btn ghost" data-act="reset-prog">Remettre le programme d’origine</button>' : ''}</section>
   <section class="card"><h2>Photos des exercices</h2><p>À faire une fois en Wi-Fi (environ 10 Mo) : ensuite, les photos marchent sans réseau.</p><button class="btn" data-act="dl-photos">Télécharger toutes les photos du programme</button><p id="dl" class="muted"></p></section>
@@ -368,10 +377,6 @@ function viewSettings() {
   <section class="card"><h2>Date simulée</h2><p>Pour voir l’appli à une autre date. Ce que tu notes pendant ce temps est vraiment enregistré, à cette date.</p><label class="field">Date<input type="date" data-ch="sim" value="${S.sim || ''}"></label>${S.sim ? '<button class="btn ghost" data-act="sim-off">Revenir à la vraie date</button>' : ''}</section>
   <section class="card"><h2>Effacer</h2><p>Supprime séances, mesures, photos et programme modifié de ce téléphone.</p><button class="btn danger" data-act="wipe">Effacer toutes mes données</button></section>
   <p class="muted pad">Photos d’exercices : Free Exercise DB, usage personnel. Cette appli ne remplace pas un avis médical : en cas de douleur, arrête et parles-en à un professionnel.</p>`;
-}
-function videoSheet(id) {
-  const e = S.cur?.entries.map(x => x.ex).find(x => x.id === id); if (!e) return;
-  sheet(`<h2>Vidéo de l’exercice</h2><p>${h(e.name)}</p><p class="muted">Colle le lien de la vidéo (YouTube, Vimeo, ou celui reçu avec ton programme). Il reste dans ce téléphone.</p><form id="vidform" data-id="${h(id)}"><label class="field">Lien<input name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://…" value="${h(S.videos[id] || '')}"></label><p class="err" id="exerr" role="alert"></p><button class="btn">Enregistrer</button></form>`);
 }
 async function saveOrigin(o) { S.origin = ORIGINS.includes(o) ? o : null; await db.put('settings', { id: 'origin', value: S.origin }); render(); }
 async function saveProgram(p) { await db.put('settings', { id: 'program', value: p }); S.program = p; S.custom = true; }
@@ -426,7 +431,7 @@ const newEx = o => ({ id: `perso_${Date.now().toString(36)}`, name: '', primary:
 const readBlob = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
 async function exportAll() {
   const photos = await Promise.all(S.photos.map(async ({ blob, ...p }) => ({ ...p, data: await readBlob(blob) })));
-  const data = { app: 'fitlight', version: 1, exportedAt: new Date().toISOString(), program: S.custom ? S.program : null, origin: S.origin, videos: S.videos, sessions: S.sessions, body: S.body, photos };
+  const data = { app: 'fitlight', version: 1, exportedAt: new Date().toISOString(), program: S.custom ? S.program : null, origin: S.origin, sessions: S.sessions, body: S.body, photos };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `fitlight-sauvegarde-${L.localDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   S.lastBackup = L.localDate(); await db.put('settings', { id: 'lastBackup', value: S.lastBackup });
@@ -439,7 +444,7 @@ async function importAll(file) {
   const photos = b.photos.map(({ data, ...p }) => { const [m, s] = data.split(','), bin = atob(s); return { ...p, blob: new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: m.slice(5, m.indexOf(';')) }) }; });
   const settings = [{ id: 'lastBackup', value: isFinite(Date.parse(b.exportedAt)) ? b.exportedAt.slice(0, 10) : L.localDate() }];
   if (b.program) settings.push({ id: 'program', value: b.program });
-  settings.push({ id: 'origin', value: ORIGINS.includes(b.origin) ? b.origin : null }, { id: 'videos', value: b.videos || {} });
+  settings.push({ id: 'origin', value: ORIGINS.includes(b.origin) ? b.origin : null });
   await db.replaceAll({ sessions: b.sessions, body: b.body, photos, settings });
   stopTimer(); await load(); render(); toast('Sauvegarde importée');
 }
@@ -456,7 +461,9 @@ const WORDS = [
   ['Adaptation', 'Les 2 premières semaines, pour apprendre les gestes sans forcer.'],
   ['Construction', 'Les semaines où tu travailles pour prendre du muscle.'],
   ['Décharge', 'Une semaine plus légère, exprès, pour récupérer.'],
-  ['Séance socle', 'Les exercices de base du lundi, mardi et mercredi. L’appli ne les change jamais.'],
+  ['Séance de base (socle)', 'Les exercices du lundi, mardi et mercredi. L’appli ne les change jamais.'],
+  ['Bonus', 'Quelques exercices en plus, à faire seulement si tu as encore de l’énergie.'],
+  ['Départ, arrivée', 'Les deux positions du mouvement. Les photos alternent ; touche-les pour les arrêter.'],
   ['Plateau', 'Ta charge n’a pas bougé depuis 3 semaines. C’est normal de temps en temps.'],
   ['Poulie', 'Machine avec un câble. On règle le poids avec une goupille.'],
   ['Coiffe des rotateurs', 'Petits muscles profonds qui stabilisent l’épaule.'],
@@ -466,7 +473,8 @@ const WORDS = [
 const glossary = () => sheet(`<h2>Les mots de la musculation</h2><dl>${WORDS.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`);
 
 // ---------- Navigation ----------
-const TABS = [['', 'Aujourd’hui', 'M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12'], ['calendrier', 'Calendrier', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5'], ['progression', 'Progression', 'M4 19l5-6 4 3 7-10M15 6h5v5'], ['corps', 'Corps', 'M12 3a3 3 0 100 6 3 3 0 000-6zM5 11h14M12 11v5M12 16l-4 5M12 16l4 5'], ['reglages', 'Réglages', 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 104 0 2 2 0 10-4 0M6 17a2 2 0 104 0 2 2 0 10-4 0']];
+const TABS = [['', 'Ma séance', 'M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12'], ['programme', 'Programme', 'M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10'], ['suivi', 'Suivi', 'M4 19l5-6 4 3 7-10M15 6h5v5']];
+const TAB_OF = { jour: 'programme', calendrier: 'suivi', progression: 'suivi', corps: 'suivi', reglages: 'suivi' };
 const go = r => { const n = `#/${r}`; if (location.hash === n || (!r && !location.hash)) render(); else location.hash = n; };
 let lastRoute;
 function render() {
@@ -475,11 +483,11 @@ function render() {
   urls.splice(0).forEach(URL.revokeObjectURL);
   S.shown = today();
   const y = scrollY;
-  const html = ses ? viewSession(arg) : ({ calendrier: viewCalendar, progression: viewProgress, corps: viewBody, reglages: viewSettings }[r] || viewToday)();
+  const html = ses ? viewSession(arg) : ({ programme: viewProgram, jour: viewDay, suivi: viewMore, calendrier: viewCalendar, progression: viewProgress, corps: viewBody, reglages: viewSettings }[r] || viewToday)(arg);
   if (ses && !html) return;
   $('#view').innerHTML = html;
   document.body.classList.toggle('in-session', ses);
-  $('#nav').innerHTML = TABS.map(([k, n, p]) => `<a href="#/${k}" ${k === r ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}</a>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, n, p]) => `<a href="#/${k}" ${k === (TAB_OF[r] || r) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}</a>`).join('');
   $('#sim').hidden = !S.sim; $('#sim').textContent = S.sim ? `Date simulée : ${L.fmt(S.sim, { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
   if (ses) { drawSets(); drawTimer(); } else S.cur = null;
   keepAwake(ses);
@@ -489,7 +497,7 @@ function render() {
 }
 
 const ACT = {
-  close: closeSheet, glossary, video: b => videoSheet(b.dataset.id), origin: b => saveOrigin(b.dataset.o), start: b => { closeSheet(); return start(b.dataset.d); }, day: b => daySheet(b.dataset.d), variants: variantsSheet, swap: b => swap(b.dataset.v), finish,
+  close: closeSheet, glossary, origin: b => saveOrigin(b.dataset.o), start: b => { closeSheet(); return start(b.dataset.d); }, bonus: addBonus, shot: b => { b.className = `shots ${{ 'shots ': 'a', 'shots': 'a', 'shots a': 'b', 'shots b': '' }[b.className]}`; }, variants: variantsSheet, swap: b => swap(b.dataset.v), finish,
   goto: async b => { const k = +b.dataset.k; if (k < 0 || k >= S.cur.entries.length) return; S.cur.idx = k; await saveCur(); render(); },
   pick: b => { S.setIdx = +b.dataset.k; drawSets(); },
   step: b => { const f = b.dataset.f, x = entry().sets[S.setIdx]; setVal(f, Math.max(0, Math.round(((x[f] ?? 0) + +b.dataset.by) * 100) / 100)); drawSets(); },
@@ -498,9 +506,10 @@ const ACT = {
     const e = entry(); if (e.sets[S.setIdx].done) S.setIdx = nextUndone(e);
     const x = e.sets[S.setIdx];
     if (x.w == null) { drawSets(); $('#i-w').focus(); return toast('Note d’abord la charge (0 si aucune) : elle servira la prochaine fois.'); }
+    $('#toast').classList.remove('on');
     x.done = true; await saveCur(); startTimer(e.ex.rest);
     const n = nextUndone(e); if (n >= 0) S.setIdx = n;
-    drawSets(); $('.set.on').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    drawSets(); $('.pills').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   },
   plus: () => { S.timer.end += 15000; S.timer.total += 15; keepTimer(); }, skip: stopTimer,
   tip: b => { b.closest('.chart').querySelector('.tip').textContent = b.dataset.t; },
@@ -550,13 +559,6 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('submit', async e => {
   e.preventDefault();
-  if (e.target.id === 'vidform') {
-    const u = new FormData(e.target).get('url').trim(), id = e.target.dataset.id, videos = { ...S.videos };
-    if (u && !L.isLink(u)) { $('#exerr').textContent = 'Le lien doit commencer par https://'; return; }
-    if (u) videos[id] = u; else delete videos[id];
-    await db.put('settings', { id: 'videos', value: videos }); S.videos = videos;
-    closeSheet(); $('.vid').outerHTML = videoHtml(entry().ex); return toast('Vidéo enregistrée');
-  }
   if (e.target.id === 'exform') return submitEx(e.target);
   if (e.target.id === 'bodyform') {
     const b = { id: S.bodyDate || today() };
@@ -567,9 +569,9 @@ document.addEventListener('submit', async e => {
 });
 // Photo d'exercice introuvable (jamais vue et pas de réseau)
 document.addEventListener('error', e => {
-  if (e.target.tagName !== 'IMG' || !e.target.closest('.shots, .opt')) return;
-  const f = e.target.closest('figure'); e.target.remove();
-  if (f) f.insertAdjacentHTML('afterbegin', '<div class="nopic">Photo pas encore téléchargée. Elle s’affichera avec du réseau.</div>');
+  if (e.target.tagName !== 'IMG' || !e.target.closest('.shots, .opt, .thumb')) return;
+  const f = e.target.closest('.shot'); e.target.remove();
+  if (f) f.insertAdjacentHTML('afterbegin', '<span class="nopic">Photo pas encore téléchargée. Elle s’affichera avec du réseau.</span>');
 }, true);
 addEventListener('hashchange', () => { closeSheet(); render(); });
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast(e.reason?.name === 'QuotaExceededError' ? 'Le téléphone n’a plus de place. Libère de l’espace puis recommence.' : 'Un problème est survenu. Ferme puis rouvre l’appli.'); });
@@ -577,7 +579,7 @@ addEventListener('unhandledrejection', e => { console.error(e.reason); toast(e.r
 async function load() {
   const [sessions, body, photos, settings] = await Promise.all(['sessions', 'body', 'photos', 'settings'].map(db.all));
   const set = Object.fromEntries(settings.map(x => [x.id, x.value]));
-  Object.assign(S, { sessions, body, photos, program: set.program || PROGRAM, custom: !!set.program, origin: set.origin || null, videos: set.videos || {}, sim: set.sim || null, lastBackup: set.lastBackup || null, cur: null, bodyDate: null });
+  Object.assign(S, { sessions, body, photos, program: set.program || PROGRAM, custom: !!set.program, origin: set.origin || null, sim: set.sim || null, lastBackup: set.lastBackup || null, cur: null, bodyDate: null });
 }
 await load();
 try { const t = JSON.parse(localStorage.getItem('fitlight-timer')); if (t && t.end > Date.now()) { S.timer = t; keepTimer(); } else localStorage.removeItem('fitlight-timer'); } catch { /* minuteur illisible */ }

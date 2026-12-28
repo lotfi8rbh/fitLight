@@ -41,45 +41,48 @@ const text = s => page.locator(s).first().innerText();
 const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${n}.png` }); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, `${n} déborde : ${w}`); };
 const yes = () => page.locator('#confirm button[value="1"]').click();
 const ok = m => console.log('ok  ' + m);
-const dump = () => page.evaluate(async () => { const db = await import('./js/db.js'); const o = {}; for (const s of ['sessions', 'body', 'photos']) o[s] = await db.all(s); o.photos = await Promise.all(o.photos.map(async p => ({ id: p.id, size: p.blob.size, type: p.blob.type }))); o.program = (await db.get('settings', 'program'))?.value || null; o.set = [(await db.get('settings', 'origin'))?.value, (await db.get('settings', 'videos'))?.value]; return JSON.stringify(o); });
+const dump = () => page.evaluate(async () => { const db = await import('./js/db.js'); const o = {}; for (const s of ['sessions', 'body', 'photos']) o[s] = await db.all(s); o.photos = await Promise.all(o.photos.map(async p => ({ id: p.id, size: p.blob.size, type: p.blob.type }))); o.program = (await db.get('settings', 'program'))?.value || null; o.set = [(await db.get('settings', 'origin'))?.value]; return JSON.stringify(o); });
 
 try {
   await open();
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await sim('2026-12-27'); assert.equal(await page.locator('.note', { hasText: 'Mesures' }).count(), 0); await act('start').click(); await page.locator('[data-ch=warm-min]').fill('15'); await page.locator('[data-ch=warm-min]').press('Tab');
-  assert.equal(await page.locator('.vid a').count(), 0); await act('video').click(); await page.locator('#vidform input').fill('javascript:1'); await page.locator('#vidform .btn').click(); assert.match(await text('#exerr'), /https/);
-  await page.locator('#vidform input').fill('https://example.com/v'); await page.locator('#vidform .btn').click(); await page.locator('.vid a[href="https://example.com/v"]').waitFor(); await page.evaluate(() => scrollTo(0, 0)); await shot('0-socle');
-  await act('goto', '[data-k="6"]').click(); await page.locator('.vid a[href*="youtube.com/watch"]').waitFor(); await page.locator('.vid').scrollIntoViewIfNeeded(); await shot('0b-video');
-  await page.reload(); await go('calendrier'); await page.locator('[data-d="2026-12-28"]').click(); assert.match(await text('#sheet'), /footing, 15 min/); await act('del-session').click(); await yes(); await page.waitForFunction(() => !document.querySelector('#sheet').open); ok('séance en avance, échauffement, vidéos');
-  await sim('2026-12-28'); await act('origin', '[data-o="Kiné"]').click(); await page.locator('h3', { hasText: 'Donnés par : kiné' }).waitFor(); await page.locator('#view h3.base').scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, 400)); await shot('0c-origine'); await page.evaluate(() => scrollTo(0, 0)); ok('origine des exercices affichée');
-  assert.equal(await text('h1'), 'Tirage A'); assert.equal(await text('.sub'), 'semaine 1, adaptation'); await shot('1-aujourdhui'); await page.locator('.bodymap').scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, 250)); await shot('1b-muscles'); ok('28/12/2026 : Tirage A, semaine 1, adaptation');
-  await sim('2027-01-03'); assert.equal(await text('h1'), 'Repos'); assert.match(await text('.hero'), /30 à 45 min/); await shot('2-repos'); ok('dimanche : repos et marche');
+  await sim('2026-12-28'); assert.ok(await act('start').isVisible()); const box = await act('start').boundingBox(); assert.ok(box.y + box.height < 500, 'bouton visible sans défiler');
+  assert.equal(await page.locator('#view .list li').count(), 6); ok('lundi : 6 exercices, bouton Commencer visible sans défiler');
+  await act('start').click(); await page.locator('summary', { hasText: 'échauffement' }).click(); await page.locator('[data-ch=warm-min]').fill('15'); await page.locator('[data-ch=warm-min]').press('Tab'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForFunction(() => document.querySelector('.shots img').naturalWidth); await shot('0-kine');
+  assert.equal(await page.locator('.count').innerText(), 'Exercice 1 sur 6'); for (let k = 0; k < 3; k++) { await act('done-set').click(); await act('skip').click(); }
+  await act('goto', '[data-k="1"]').click(); await page.locator('.shots svg').first().waitFor(); await act('shot').click(); await act('shot').click(); await shot('0b-dessin');
+  await act('goto', '[data-k="5"]').click(); for (let k = 0; k < 3; k++) { await act('done-set').click(); await act('skip').click(); }
+  await act('bonus').click(); await page.waitForFunction(() => /7 sur 8/.test(document.querySelector('.count').textContent)); ok('bonus facultatif proposé à la fin');
+  await go('jour/2026-12-28'); assert.match(await text('#view'), /footing, 15 min/); await act('del-session').click(); await yes(); await act('start').waitFor(); ok('échauffement noté, séance supprimée');
+  await go('programme'); assert.equal(await page.locator('.sess').count(), 6); await page.waitForTimeout(300); await shot('0c-programme'); await page.locator('.sess').nth(3).click(); await act('start').waitFor(); await page.waitForTimeout(300); await shot('0d-jour'); await go('suivi'); await shot('0e-suivi'); await go(''); ok('programme : 6 séances, chacune avec son bouton');
+  assert.equal(await text('h1'), 'Tirage A'); assert.equal(await text('.sub'), 'semaine 1, adaptation'); await shot('1-aujourdhui'); ok('28/12/2026 : Tirage A, semaine 1, adaptation');
+  await sim('2027-01-03'); assert.equal(await text('h1'), 'Repos'); assert.match(await text('.card'), /30 à 45 min/); await shot('2-repos'); ok('dimanche : repos et marche');
 
   // Séance du jeudi, sans socle
   await sim('2026-12-31');
   await act('start').click(); await page.locator('.set').first().waitFor();
-  assert.equal(await page.locator('.set').count(), 2);
+  assert.equal(await page.locator('.pills .set').count(), 2);
   await act('done-set').click(); assert.equal(await page.locator('.timer').count(), 0); // charge demandée d'abord
   await page.locator('#i-w').fill('30,5'); await page.locator('#i-r').fill('12');
   await act('done-set').click(); await page.locator('.timer b').waitFor(); assert.match(await text('.timer b'), /^(2:00|1:59)$/);
   assert.equal(await page.locator('#i-w').inputValue(), '30,5'); await page.waitForTimeout(500); await shot('3-seance'); ok('série faite, minuteur lancé, charge reportée');
-  await page.reload(); await page.locator('.timer b').waitFor(); assert.match(await text('.set.done'), /30,5 kg x 12/); ok('rechargement : série et minuteur gardés');
+  await page.reload(); await page.locator('.timer b').waitFor(); assert.match(await text('.pills .done'), /30,5 kg x 12/); ok('rechargement : série et minuteur gardés');
   await page.evaluate(() => { const t = JSON.parse(localStorage['fitlight-timer']); t.end = Date.now() + 1500; localStorage['fitlight-timer'] = JSON.stringify(t); });
   await page.reload(); await page.waitForFunction(() => window.vib === 1); ok('vibration à la fin du repos');
   await page.locator('#i-r').fill('12'); await act('done-set').click(); await act('skip').click();
-  await page.locator('#main button').click(); await page.waitForFunction(() => document.querySelector('.count').textContent === '2/6');
-  await act('variants').click(); await shot('4-variantes'); await page.locator('#sheet [data-v=v_rowing_machine]').click();
+  await page.locator('#main button').click(); await page.waitForFunction(() => document.querySelector('.count').textContent === 'Exercice 2 sur 6');
+  await page.locator('summary').first().click(); await act('variants').click(); await shot('4-variantes'); await page.locator('#sheet [data-v=v_rowing_machine]').click();
   await page.waitForFunction(() => document.querySelector('h1').textContent === 'Rowing à la machine'); ok('variante');
-  await act('goto', '[data-k="5"]').click(); await page.waitForFunction(() => document.querySelector('.count').textContent === '6/6');
+  await act('goto', '[data-k="5"]').click(); await page.waitForFunction(() => document.querySelector('.count').textContent === 'Exercice 6 sur 6');
   await act('finish').click(); await yes(); await page.locator('#sheet .ok').waitFor(); await act('close').click(); ok('séance terminée');
   await sim('2027-01-07'); await act('start').click(); await page.locator('.sug').waitFor();
   assert.match(await text('.sug'), /essaie 33 kg/); assert.equal(await page.locator('#i-r').inputValue(), '8'); ok('double progression : 30,5 devient 33 kg');
 
   // Séance socle
   await sim('2027-01-04'); await act('start').click(); await page.locator('.set').first().waitFor();
-  assert.equal(await page.locator('.set').count(), 3); assert.equal(await act('variants').count(), 0); assert.equal(await page.locator('#i-w').inputValue(), '12'); ok('socle : 3 x 12 même en adaptation, pas de variante');
+  assert.equal(await page.locator('.pills .set').count(), 3); assert.equal(await act('variants').count(), 0); assert.equal(await page.locator('#i-w').inputValue(), '12'); ok('socle : 3 x 12 même en adaptation, pas de variante');
 
-  await go('calendrier'); assert.equal(await page.locator('.week').count(), 17); await page.evaluate(() => scrollTo(0, 0)); await shot('5-calendrier'); await page.locator('[data-d="2026-12-31"]').click(); assert.match(await text('#sheet'), /30,5 kg x 12/); await shot('5b-jour'); await act('close').click(); ok('calendrier : 17 semaines, détail d’un jour');
+  await go('calendrier'); assert.equal(await page.locator('.week').count(), 17); await page.evaluate(() => scrollTo(0, 0)); await shot('5-calendrier'); await page.locator('[data-d="2026-12-31"]').click(); await page.locator('#view .list').waitFor(); assert.match(await text('#view'), /30,5 kg x 12/); await shot('5b-jour'); ok('calendrier : 17 semaines, détail d’un jour');
   await go('progression'); await page.locator('[data-ch=prog]').selectOption('j_tirage_vertical'); await page.locator('.chart').first().waitFor(); await page.locator('.hit').first().click(); assert.match(await text('.tip'), /30,5 kg/); await shot('6-progression'); ok('courbes et records');
 
   await go('corps'); await page.locator('[name=weight]').fill('72,4'); await page.locator('[name=waist]').fill('84'); await page.locator('#bodyform button').click(); await page.locator('table').waitFor();
@@ -105,7 +108,7 @@ try {
   // Fermeture complète, serveur éteint, réseau coupé
   await ctx.close(); server.closeAllConnections(); await new Promise(r => server.close(r));
   const n = cdn; await open(); await ctx.setOffline(true); await page.reload(); await page.locator('h1').waitFor();
-  assert.equal(await dump(), before); await sim('2027-01-07'); await act('goto', '').count(); await page.locator('.hero .btn').click();
+  assert.equal(await dump(), before); await sim('2027-01-07'); await act('goto', '').count(); await page.locator('.btn.xl').click();
   await page.waitForFunction(() => document.querySelector('.shots img')?.naturalWidth > 0); assert.equal(cdn, n); await shot('11-hors-ligne'); ok('fermé, rouvert hors ligne : appli, données et photos présentes');
   assert.deepEqual(errors, []); ok('aucune erreur dans la console');
 } catch (e) { console.error('ÉCHEC', e, errors); if (SHOTS) await page.screenshot({ path: `${SHOTS}/echec.png` }); process.exitCode = 1; } finally { await ctx.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }

@@ -21,31 +21,31 @@ GitHub Pages est le service gratuit de GitHub qui transforme ce dépôt en site 
 2. Touche les **trois points** en haut à droite.
 3. Touche **Ajouter à l'écran d'accueil**, puis **Installer**.
 4. Ouvre fitLight depuis son icône.
-5. En Wi-Fi, va dans **Réglages** et touche **Télécharger toutes les photos du programme** (environ 10 Mo).
+5. En Wi-Fi, va dans **Suivi**, **Réglages** et touche **Télécharger toutes les photos du programme** (environ 10 Mo).
 
 C'est prêt. Pour vérifier, passe en mode avion et rouvre l'appli.
 
 ## 3. T'en servir
 
-- **Aujourd'hui** : ta séance, la phase de la semaine et les muscles travaillés. Touche **Commencer**.
-- **Pendant la séance** : règle la charge et les répétitions, puis touche **Série faite**. Le repos se lance tout seul et le téléphone vibre à la fin. Garde l'appli affichée : si tu l'éteins ou si tu changes d'appli, Android peut bloquer la vibration.
-- **Vidéos** : chaque exercice ajouté a un bouton **Voir la vidéo** (YouTube, il faut du réseau). Pour un exercice socle, touche **Ajouter la vidéo** et colle le lien que tu as reçu.
-- **Origine des exercices** : le lundi, mardi et mercredi, l'appli sépare les exercices socle et les ajouts. Choisis qui t'a donné les premiers : la réponse reste dans ton téléphone.
-- **Échauffement** : note-le en haut du premier exercice.
-- **Calendrier** : touche un jour pour voir la séance, la corriger ou la rattraper.
-- **Progression** : tes courbes, tes records et la prochaine charge à essayer.
-- **Corps** : poids, mensurations et 3 photos toutes les 2 semaines.
-- **Réglages** : ajouter, modifier ou déplacer des exercices.
+L'appli a 3 boutons en bas.
 
-Le bouton **?** explique tous les mots techniques.
+- **Ma séance** : la séance du jour. Touche **▶ Commencer la séance**.
+- **Programme** : les 6 séances de la semaine. Touche une séance pour l'ouvrir et la commencer, même un autre jour.
+- **Suivi** : calendrier, progression, mesures et photos, réglages, et l'explication des mots.
+
+**Pendant la séance**, il y a un exercice par écran. Règle la charge et les répétitions, puis touche **Série faite**. Le repos se lance tout seul et le téléphone vibre à la fin. Garde l'appli affichée : si tu l'éteins ou si tu changes d'appli, Android peut bloquer la vibration. Les deux photos (départ, arrivée) alternent ; touche-les pour les arrêter.
+
+**Lundi, mardi, mercredi** : tes 6 exercices de base. À la fin, un bonus facultatif est proposé. **Jeudi, vendredi, samedi** : musculation.
+
+Pour afficher qui t'a donné les exercices de base (kiné, coach), va dans **Suivi**, puis **Réglages**. La réponse reste dans ton téléphone.
 
 ## 4. Sauvegarder tes données
 
 Tes données n'existent que dans ton téléphone. Si tu le perds, ou si tu effaces les données de Chrome, elles disparaissent. Fais une sauvegarde toutes les 2 semaines ; l'appli te le rappelle.
 
-**Sauvegarder** : **Réglages**, puis **Exporter**. Un fichier `fitlight-sauvegarde-…json` arrive dans **Téléchargements**. Copie-le ailleurs, par exemple sur un ordinateur. Il contient tes photos : ne le partage pas et ne le mets jamais dans ce dépôt.
+**Sauvegarder** : **Suivi**, **Réglages**, puis **Exporter**. Un fichier `fitlight-sauvegarde-…json` arrive dans **Téléchargements**. Copie-le ailleurs, par exemple sur un ordinateur. Il contient tes photos : ne le partage pas et ne le mets jamais dans ce dépôt.
 
-**Récupérer** : **Réglages**, puis **Importer**, et choisis le fichier. Il remplace tout ce qui est dans l'appli.
+**Récupérer** : **Suivi**, **Réglages**, puis **Importer**, et choisis le fichier. Il remplace tout ce qui est dans l'appli.
 
 ## 5. Les règles de l'appli
 
@@ -70,6 +70,6 @@ L'appli ne propose jamais de squat lourd à la barre ni de soulevé de terre. El
 
 ## Photos des exercices
 
-Elles viennent de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), version figée v1.1.0. L'appli les télécharge depuis `cdn.jsdelivr.net`, la seule adresse extérieure qu'elle contacte toute seule, et n'y envoie aucune de tes données. Elles ne sont pas copiées ici : usage personnel. Les vidéos s'ouvrent dans YouTube seulement quand tu touches le bouton.
+Elles viennent de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), version figée v1.1.0. L'appli les télécharge depuis `cdn.jsdelivr.net`, la seule adresse extérieure qu'elle contacte, et n'y envoie aucune de tes données. Elles ne sont pas copiées ici : usage personnel.
 
 fitLight ne remplace pas un avis médical. En cas de douleur, arrête-toi et parles-en à un professionnel.

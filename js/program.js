@@ -71,24 +71,10 @@ export const VARIANTS = Object.fromEntries([
   ['v_mollets_assis', 'Mollets assis', 'Seated_Calf_Raise', ['mollets'], []],
 ].map(([id, name, photo, primary, secondary, body]) => [id, { id, name, photo, primary, secondary, body: !!body }]));
 
-// Vidéos YouTube : identifiant de l'exercice, puis identifiant de la vidéo.
-// Les exercices socle n'en ont pas ici : on colle leur lien dans l'appli.
-export const VIDEOS = {
-  l_curl_incline: 'wBvTNeXcbxQ', l_curl_marteau: 'CsZSbMuqDYw',
-  m_incline: '2pVSWJUuX3g', m_pec_deck: 'sxPEEESsY5Y', m_triceps_corde: '_6GHbJmMrZE',
-  me_releve: 'aAwWq4wHEoQ', me_crunch_poulie: 'VFINAHIeDUQ', me_planche: 'hoPwUu8vvvw',
-  j_tirage_vertical: '9PwgMtjj8tM', j_tirage_horizontal: 'I6SrsAub9No', j_rowing_haltere: '2P2TyrYyTmU',
-  j_pullover: 'a82yaj_i9XI', j_face_pull: '38wP7lWuQ2o', j_curl_ez: 'S_i3SEVgKWU',
-  v_couche: 'feWp7jZopI8', v_dips: 'ZzDqRHgcvcI', v_ecartes: 'xEk2ZITaTiY',
-  v_laterales: '5i_n7mgVH28', v_oiseau: 'KSnmMMDF_0E', v_barre_front: 'KL5Zdawq42M',
-  s_extension: 'axCZk-__AdM', s_presse: 'WkOQLZ45v54', s_leg_curl: 'jVyjWSIsv9s',
-  s_hip_thrust: '_NViOicaQb4', s_mollets: 'cC2IsZTeAAQ', s_crunch_inverse: 'oGZgY9aA2Go',
-};
-
 export const PROGRAM = {
   // Les clés sont les jours : 1 = lundi … 6 = samedi. Le dimanche (0) = repos.
   1: {
-    name: 'Tirage A', focus: 'dos, biceps',
+    name: 'Tirage A', focus: 'dos',
     exercises: [
       socle('l_rowing_penche', 'Rowing buste penché à la poulie basse', ['milieu_dos', 'grand_dorsal'], ['biceps', 'epaules_arriere'], 3, 12, 'Seated_Cable_Rows',
         'Buste penché, dos plat. Tire la poignée vers le nombril en serrant les omoplates, puis reviens lentement. La photo montre la version assise.', { start: 12, hint: '12 kg à la poulie' }),
@@ -109,7 +95,7 @@ export const PROGRAM = {
     ],
   },
   2: {
-    name: 'Poussée A', focus: 'épaules, pecs, triceps',
+    name: 'Poussée A', focus: 'épaules, pecs',
     exercises: [
       socle('m_overhead', 'Overhead press aux haltères (développé épaules)', ['epaules'], ['triceps'], 3, 12, 'Dumbbell_Shoulder_Press',
         'Pousse les haltères au-dessus de la tête, ventre serré, sans cambrer. Redescends à hauteur d’oreilles.', { start: 4, hint: '4 kg par main' }),
@@ -132,7 +118,7 @@ export const PROGRAM = {
     ],
   },
   3: {
-    name: 'Jambes A', focus: 'jambes, abdos',
+    name: 'Jambes A', focus: 'jambes',
     exercises: [
       socle('me_tibial', 'Tibial antérieur (relevés de pointes de pied)', ['tibial'], [], 3, 12, '',
         'Talons au sol, lève les pointes de pied vers toi, puis redescends lentement.', { start: 8, hint: 'haltère de 8 kg' }),
