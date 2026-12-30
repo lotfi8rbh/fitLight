@@ -71,10 +71,23 @@ test('programme cohérent', () => {
 test('jamais le même muscle principal deux jours de suite', () => {
   const group = m => ({ epaules_arriere: 'epaules', coiffe: 'epaules', grand_dorsal: 'dos', milieu_dos: 'dos', bas_dos: 'dos', trapezes: 'dos' })[m] || m;
   const of = d => new Set(PROGRAM[d].exercises.flatMap(e => e.primary.map(group)));
-  const clash = [1, 2, 3, 4, 5].flatMap(d => [...of(d)].filter(m => of(d + 1).has(m)).map(m => `${d}:${m}`));
-  // Seule exception : les omoplates du mardi, dans une séance socle qu'on ne modifie pas.
-  assert.deepEqual(clash, ['1:dos']);
-  assert.deepEqual(PROGRAM[2].exercises.filter(e => e.primary.some(m => group(m) === 'dos')).map(e => e.id), ['m_omoplates']);
+  // Seule exception : l'exercice des omoplates, dans une séance socle qu'on ne modifie pas.
+  const omo = PROGRAM[2].exercises.find(e => e.id === 'm_omoplates');
+  assert.deepEqual(PROGRAM[2].exercises.filter(e => e.primary.some(m => group(m) === 'dos')), [omo]);
+  for (let n = 0; n < 17 * 7 - 1; n++) {
+    const [a, b] = [n, n + 1].map(x => L.dayInfo(L.addDays(CALENDAR.start, x)));
+    if (a.state !== 'train' || b.state !== 'train') continue;
+    const same = [...of(a.slot)].filter(m => of(b.slot).has(m) && !(m === 'dos' && [a.slot, b.slot].includes(2)));
+    assert.deepEqual(same, [], a.date);
+  }
+});
+test('séances de base et muscu mélangées dès la semaine 2, semaine 1 inchangée', () => {
+  const week = d => [0, 1, 2, 3, 4, 5].map(n => L.slotOf(L.addDays(d, n)));
+  assert.deepEqual(week('2026-12-28'), [1, 2, 3, 4, 5, 6]);
+  for (const d of ['2027-01-04', '2027-04-19']) {
+    assert.deepEqual(week(d), [1, 5, 3, 4, 2, 6]);
+    assert.deepEqual(week(d).map(k => PROGRAM[k].exercises.some(e => e.socle)), [true, false, true, false, true, false]);
+  }
 });
 test('sauvegarde abîmée refusée', () => {
   assert.throws(() => L.checkBackup({}));

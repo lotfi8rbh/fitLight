@@ -54,9 +54,12 @@ try {
   await act('goto', '[data-k="5"]').click(); for (let k = 0; k < 3; k++) { await act('done-set').click(); await act('skip').click(); }
   await act('bonus').click(); await page.waitForFunction(() => /7 sur 8/.test(document.querySelector('.count').textContent)); ok('bonus facultatif proposé à la fin');
   await go('jour/2026-12-28'); assert.match(await text('#view'), /footing, 15 min/); await act('del-session').click(); await yes(); await act('start').waitFor(); ok('échauffement noté, séance supprimée');
-  await go('programme'); assert.equal(await page.locator('.sess').count(), 6); await page.waitForTimeout(300); await shot('0c-programme'); await page.locator('.sess').nth(3).click(); await act('start').waitFor(); await page.waitForTimeout(300); await shot('0d-jour'); await go('suivi'); await shot('0e-suivi'); await go(''); ok('programme : 6 séances, chacune avec son bouton');
+  await go('programme'); assert.equal(await page.locator('.sess').count(), 6); await page.waitForTimeout(300); await shot('0c-programme'); await page.locator('.sess').nth(3).click(); await act('start').waitFor(); await page.waitForTimeout(300); await shot('0d-jour'); await go('suivi'); await shot('0e-suivi'); assert.equal(await page.locator('h2.sec').count(), 0); await go(''); ok('programme : 6 séances, chacune avec son bouton');
   assert.equal(await text('h1'), 'Tirage A'); assert.equal(await text('.sub'), 'semaine 1, adaptation'); await shot('1-aujourdhui'); ok('28/12/2026 : Tirage A, semaine 1, adaptation');
   await sim('2027-01-03'); assert.equal(await text('h1'), 'Repos'); assert.match(await text('.card'), /30 à 45 min/); await shot('2-repos'); ok('dimanche : repos et marche');
+  await sim('2027-01-05'); assert.equal(await text('h1'), 'Poussée B'); await go('programme'); await page.waitForTimeout(300); await shot('2b-melange');
+  assert.deepEqual(await page.locator('.sess').evaluateAll(l => l.map(x => !!x.querySelector('.tag.base'))), [true, false, true, false, true, false]);
+  await go('reglages'); await act('edit-day', '[aria-label="Vendredi"]').click(); assert.match(await text('#view'), /Overhead press/); await sim('2027-01-08'); assert.equal(await text('h1'), 'Poussée A'); ok('semaine 2 : séances de base et muscu mélangées');
 
   // Séance du jeudi, sans socle
   await sim('2026-12-31');

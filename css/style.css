@@ -75,7 +75,7 @@ h3 { font-size:18px; margin:16px 0 4px; } h3.base { color:var(--info); } .tag.ba
 
 /* Version simple */
 .top { display:block; padding:24px 0 12px; } .back { display:inline-block; padding:14px 12px 0 0; color:var(--info); font-weight:600; text-decoration:none; } .back + .top { padding-top:8px; }
-.focus { font-size:21px; font-weight:600; } .focus .tag { margin:0 10px 0 0; font-size:16px; vertical-align:2px; }
+.focus { font-size:21px; font-weight:600; } .sess div .tag { display:inline-block; margin:0 8px 0 0; padding:0 10px; } p + .sess { margin-top:16px; } .focus .tag { margin:0 10px 0 0; font-size:16px; vertical-align:2px; }
 .btn.xl { min-height:76px; font-size:24px; margin:16px 0; } .sec { margin:26px 0 10px; }
 .line { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:56px; padding:10px 16px; margin-bottom:12px; border-radius:14px; background:var(--s2); color:var(--tx); text-decoration:none; } .line span { color:var(--acc); font-weight:700; white-space:nowrap; }
 .list li { justify-content:flex-start; gap:14px; padding:10px 0; } .list li div { flex:1; min-width:0; }
