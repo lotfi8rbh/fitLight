@@ -58,6 +58,7 @@ Tes données n'existent que dans ton téléphone. Si tu le perds, ou si tu effac
 | Décharge (semaines 7, 12 et 17) | Semaine légère : moitié des séries, charge -10 %. |
 | Double progression | Même charge jusqu'au maximum de répétitions sur toutes les séries. Ensuite +2,5 kg (+5 kg pour les jambes), et tu repars du minimum. |
 | Séance socle | Les exercices de base du lundi, mardi et mercredi. L'appli ne change jamais leurs exercices, leurs séries ni leur charge, même en décharge. |
+| Repos des muscles | Dans les séances de muscu, un muscle principal ne revient jamais le lendemain. |
 | Plateau | La charge n'a pas bougé depuis 3 semaines. |
 
 L'appli ne propose jamais de squat lourd à la barre ni de soulevé de terre. Elle t'avertit si tu ajoutes un exercice qui appuie sur la colonne.
