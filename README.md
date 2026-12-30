@@ -35,7 +35,7 @@ L'appli a 3 boutons en bas.
 
 **Pendant la séance**, il y a un exercice par écran. Règle la charge et les répétitions, puis touche **Série faite**. Le repos se lance tout seul et le téléphone vibre à la fin. Garde l'appli affichée : si tu l'éteins ou si tu changes d'appli, Android peut bloquer la vibration. Les deux photos (départ, arrivée) alternent ; touche-les pour les arrêter.
 
-**Lundi, mardi, mercredi** : tes 6 exercices de base. À la fin, un bonus facultatif est proposé. **Jeudi, vendredi, samedi** : musculation.
+Les séances sont mélangées : une séance de base, puis une séance de musculation. **Lundi, mercredi, vendredi** : tes 6 exercices de base, avec un bonus facultatif à la fin. **Mardi, jeudi, samedi** : musculation. (La semaine 1 garde l'ancien ordre : base du lundi au mercredi, musculation du jeudi au samedi.)
 
 Pour afficher qui t'a donné les exercices de base (kiné, coach), va dans **Suivi**, puis **Réglages**. La réponse reste dans ton téléphone.
 
@@ -57,8 +57,8 @@ Tes données n'existent que dans ton téléphone. Si tu le perds, ou si tu effac
 | Construction | Toutes les séries. |
 | Décharge (semaines 7, 12 et 17) | Semaine légère : moitié des séries, charge -10 %. |
 | Double progression | Même charge jusqu'au maximum de répétitions sur toutes les séries. Ensuite +2,5 kg (+5 kg pour les jambes), et tu repars du minimum. |
-| Séance socle | Les exercices de base du lundi, mardi et mercredi. L'appli ne change jamais leurs exercices, leurs séries ni leur charge, même en décharge. |
-| Repos des muscles | Dans les séances de muscu, un muscle principal ne revient jamais le lendemain. |
+| Séance socle | Les exercices de tes 3 séances de base. L'appli ne change jamais leurs exercices, leurs séries ni leur charge, même en décharge. |
+| Repos des muscles | Dos, épaules et pecs, jambes : 3 jours entre les deux séances du même groupe. |
 | Plateau | La charge n'a pas bougé depuis 3 semaines. |
 
 L'appli ne propose jamais de squat lourd à la barre ni de soulevé de terre. Elle t'avertit si tu ajoutes un exercice qui appuie sur la colonne.

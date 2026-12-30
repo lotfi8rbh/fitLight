@@ -40,7 +40,6 @@ const top = (title, sub = '', back = '') => `${back ? `<a class="back" href="#/$
 const phasePill = p => `<span class="pill ${p}">${L.PHASES[p].name}</span>`;
 // Origine des exercices socle : choisie dans l'appli, gardée seulement dans le téléphone.
 const ORIGINS = ['Kiné', 'Coach', 'Moi'];
-const baseName = () => (S.origin === 'Moi' ? 'Mes séances' : S.origin ? `Séances ${S.origin === 'Coach' ? 'du coach' : 'du kiné'}` : 'Séances de base');
 const socleTag = () => `<span class="tag base">${h(!S.origin || S.origin === 'Moi' ? 'base' : S.origin.toLowerCase())}</span>`;
 const isBase = d => S.program[d].exercises.some(e => e.socle);
 // Les jours de base : seuls les exercices socle font la séance, les ajouts sont un bonus facultatif.
@@ -71,7 +70,7 @@ function startBtn(d, s) {
   return s.status === 'active' ? `<a class="btn xl" href="#/seance/${d}">▶ Reprendre la séance</a>` : '<p class="big ok">✓ Séance faite</p>';
 }
 function exList(d, s) {
-  const i = L.dayInfo(d), l = S.program[i.weekday].exercises;
+  const i = L.dayInfo(d), l = S.program[i.slot].exercises;
   if (s) return `<ol class="list">${s.entries.map(e => exLine(e.ex, e.sets.filter(y => y.done).map(y => setLabel(e.ex, y)).join(' · ') || L.targetText(e.ex, e.sets.length))).join('')}</ol>`;
   const bonus = bonusOf(l);
   return `<ol class="list">${mainOf(l).map(e => { const g = sugFor(e, i.phase); return exLine(e, `${L.targetText(e, L.targetSets(e, i.phase))}${g.weight ? `, ${L.kg(g.weight)} kg` : ''}`); }).join('')}</ol>${bonus.length ? `<p class="muted pad">Bonus à la fin, si tu veux : ${h(bonus.map(e => e.name).join(', '))}.</p>` : ''}`;
@@ -82,9 +81,9 @@ function viewToday() {
   if (i.state === 'before') return top('Bientôt le départ', date) + `<p class="big">Ton programme commence ${i.daysLeft === 1 ? 'demain' : `dans ${i.daysLeft} jours`}.</p>${allPrograms}`;
   if (i.state === 'after') return top('Programme terminé', date) + '<p class="big">17 semaines, bravo.</p><a class="btn" href="#/corps">Voir mon avant / après</a>';
   if (i.state === 'rest') return top('Repos', `${date}, semaine ${i.week}`) + `${notices(t)}<section class="card"><p class="big">Marche 30 à 45 min</p><p>Pas de musculation aujourd’hui.</p></section>${allPrograms}`;
-  const d = S.program[i.weekday];
+  const d = S.program[i.slot];
   return top(h(s?.name || d.name), `semaine ${i.week}, ${L.PHASES[i.phase].name.toLowerCase()}`)
-    + `<p class="focus">${isBase(i.weekday) ? socleTag() : ''}${h(cap(d.focus))}</p>${i.holiday && !s ? '<p class="muted">Jour férié : tu peux sauter cette séance.</p>' : ''}${startBtn(t, s)}${notices(t)}${exList(t, s)}${allPrograms}`;
+    + `<p class="focus">${isBase(i.slot) ? socleTag() : ''}${h(cap(d.focus))}</p>${i.holiday && !s ? '<p class="muted">Jour férié : tu peux sauter cette séance.</p>' : ''}${startBtn(t, s)}${notices(t)}${exList(t, s)}${allPrograms}`;
 }
 
 // ---------- Programme : les séances de la semaine ----------
@@ -92,21 +91,23 @@ function weekStart() {
   const i = L.dayInfo(today());
   return L.addDays(CALENDAR.start, ((i.week || (i.state === 'after' ? CALENDAR.weeks : 1)) - 1) * 7);
 }
+// Les séances dans l'ordre des jours de la semaine affichée.
+const slots = () => [0, 1, 2, 3, 4, 5].map(n => L.slotOf(L.addDays(weekStart(), n)));
+const slotDay = k => DAYS[slots().indexOf(k) + 1];
 function viewProgram() {
   const a = weekStart(), t = today(), w = L.dayInfo(a);
   const row = k => {
-    const d = L.addDays(a, k - 1), p = S.program[k], st = L.dayStatus(d, t, sessionOf(d)), x = mainOf(p.exercises);
-    return `<a class="sess ${d === t ? 'now' : ''}" href="#/jour/${d}">${x[0] ? thumb(x.find(y => y.photo) || x[0]) : '<span class="thumb"></span>'}<div><b>${DAYS[k]}${d === t ? ', aujourd’hui' : ''}</b><span>${h(cap(p.focus))}</span><span class="muted">${h(p.name)}, ${x.length} exercices</span></div><i class="${st}">${st === 'done' ? '✓' : '›'}</i></a>`;
+    const d = L.addDays(a, k - 1), n = L.slotOf(d), p = S.program[n], st = L.dayStatus(d, t, sessionOf(d)), x = mainOf(p.exercises);
+    return `<a class="sess ${d === t ? 'now' : ''}" href="#/jour/${d}">${x[0] ? thumb(x.find(y => y.photo) || x[0]) : '<span class="thumb"></span>'}<div><b>${DAYS[k]}${d === t ? ', aujourd’hui' : ''}</b><span>${h(cap(p.focus))}</span><span class="muted">${isBase(n) ? socleTag() : ''}${h(p.name)}, ${x.length} exercices</span></div><i class="${st}">${st === 'done' ? '✓' : '›'}</i></a>`;
   };
-  const base = [1, 2, 3, 4, 5, 6].filter(isBase), rest = [1, 2, 3, 4, 5, 6].filter(k => !isBase(k));
-  return top('Mon programme', `semaine ${w.week} sur ${CALENDAR.weeks}`) + `<p>Touche une séance pour l’ouvrir.</p>${base.length ? `<h2 class="sec">${h(baseName())}</h2>${base.map(row).join('')}` : ''}${rest.length ? `<h2 class="sec">Séances muscu</h2>${rest.map(row).join('')}` : ''}<p class="muted pad">Dimanche : repos, marche de 30 à 45 min.</p>`;
+  return top('Mon programme', `semaine ${w.week} sur ${CALENDAR.weeks}`) + `<p>Touche une séance pour l’ouvrir.</p>${[1, 2, 3, 4, 5, 6].map(row).join('')}<p class="muted pad">Dimanche : repos, marche de 30 à 45 min.</p>`;
 }
 function viewDay(d) {
   if (!L.isDate(d)) return viewProgram();
   const i = L.dayInfo(d), s = sessionOf(d), st = L.dayStatus(d, today(), s), back = d >= weekStart() && d <= L.addDays(weekStart(), 6) ? 'programme' : 'calendrier';
   if (i.state !== 'train') return top(i.state === 'rest' ? 'Repos' : 'Hors programme', cap(L.fmt(d)), back) + (i.state === 'rest' ? '<p class="big">Marche 30 à 45 min</p>' : '') + (i.measure ? '<p class="muted pad">Jour de mesures et de photos.</p>' : '');
-  const p = S.program[i.weekday], can = s || d <= L.addDays(weekStart(), 6);
-  let x = top(h(s?.name || p.name), `${cap(L.fmt(d))}, semaine ${i.week}`, back) + `<p class="focus">${isBase(i.weekday) ? socleTag() : ''}${h(cap(p.focus))}</p>${can ? startBtn(d, s) : ''}`;
+  const p = S.program[i.slot], can = s || d <= L.addDays(weekStart(), 6);
+  let x = top(h(s?.name || p.name), `${cap(L.fmt(d))}, semaine ${i.week}`, back) + `<p class="focus">${isBase(i.slot) ? socleTag() : ''}${h(cap(p.focus))}</p>${can ? startBtn(d, s) : ''}`;
   if (st === 'missed') x += '<p class="muted">Séance sautée : tu peux la rattraper.</p>';
   if (i.holiday) x += '<p class="muted">Jour férié : tu peux la sauter sans pénalité.</p>';
   if (s?.warmup?.min) x += `<p>Échauffement : ${h(s.warmup.type.toLowerCase())}, ${L.kg(s.warmup.min)} min</p>`;
@@ -122,7 +123,7 @@ async function start(d) {
   if (sessionOf(d)) return go(`seance/${d}`);
   const i = L.dayInfo(d);
   if (i.state !== 'train') return;
-  const day = S.program[i.weekday];
+  const day = S.program[i.slot];
   if (!day.exercises.length) return toast('Cette séance est vide. Ajoute des exercices dans les Réglages.');
   const s = { id: d, name: day.name, week: i.week, phase: i.phase, status: 'active', doneOn: today(), idx: 0, entries: mainOf(day.exercises).map(e => newEntry(e, i.phase, d)) };
   await db.put('sessions', s);
@@ -164,7 +165,7 @@ function viewSession(d) {
     <div class="row2">${s.idx ? `<button class="btn ghost" data-act="goto" data-k="${s.idx - 1}">Précédent</button>` : '<span></span>'}<button class="btn ghost" data-act="${s.idx < n - 1 ? 'goto' : 'finish'}" data-k="${s.idx + 1}">${s.idx < n - 1 ? 'Suivant' : 'Terminer'}</button></div>
   </section><div class="dock"><div id="timer"></div><div id="main"></div></div>`;
 }
-const bonusLeft = () => { const k = L.dayInfo(S.cur.id).weekday, have = S.cur.entries.map(e => (e.origin || e.ex).id); return S.cur.status === 'active' && S.cur.entries.some(e => e.ex.socle) ? bonusOf(S.program[k].exercises).filter(e => !have.includes(e.id)) : []; };
+const bonusLeft = () => { const k = L.dayInfo(S.cur.id).slot, have = S.cur.entries.map(e => (e.origin || e.ex).id); return S.cur.status === 'active' && S.cur.entries.some(e => e.ex.socle) ? bonusOf(S.program[k].exercises).filter(e => !have.includes(e.id)) : []; };
 async function addBonus() {
   const k = S.cur.entries.length;
   S.cur.entries.push(...bonusLeft().map(e => newEntry(e, S.cur.phase, S.cur.id)));
@@ -303,7 +304,7 @@ function lineChart(pts, unit, title) {
 }
 function viewProgress() {
   const known = new Map(), groups = [];
-  for (const k of [1, 2, 3, 4, 5, 6]) { groups.push([`${DAYS[k]} : ${S.program[k].name}`, S.program[k].exercises]); S.program[k].exercises.forEach(e => known.set(e.id, e)); }
+  for (const k of slots()) { groups.push([`${slotDay(k)} : ${S.program[k].name}`, S.program[k].exercises]); S.program[k].exercises.forEach(e => known.set(e.id, e)); }
   const others = [];
   S.sessions.forEach(s => s.entries.forEach(e => { if (!known.has(e.ex.id) && e.sets.some(x => x.done)) { known.set(e.ex.id, e.ex); others.push(e.ex); } }));
   if (others.length) groups.push(['Variantes et anciens exercices', others]);
@@ -366,7 +367,7 @@ async function addPhoto(file, pose) {
 // ---------- Réglages ----------
 function viewSettings() {
   const day = S.program[S.editDay];
-  return top('Réglages', '', 'suivi') + `<section class="card"><h2>Mon programme</h2><div class="seg">${[1, 2, 3, 4, 5, 6].map(k => `<button data-act="edit-day" data-k="${k}" class="${k === S.editDay ? 'on' : ''}" aria-label="${DAYS[k]}">${DAYS[k].slice(0, 3)}</button>`).join('')}</div>
+  return top('Réglages', '', 'suivi') + `<section class="card"><h2>Mon programme</h2><div class="seg">${slots().map(k => `<button data-act="edit-day" data-k="${k}" class="${k === S.editDay ? 'on' : ''}" aria-label="${slotDay(k)}">${slotDay(k).slice(0, 3)}</button>`).join('')}</div>
     <p><b>${h(day.name)}</b> <span class="muted">${h(day.focus)}</span></p>
     ${isBase(S.editDay) ? `<label class="field">Qui m’a donné ces exercices<select data-ch="origin"><option value="">non précisé</option>${ORIGINS.map(o => `<option ${o === S.origin ? 'selected' : ''}>${o}</option>`).join('')}</select></label>` : ''}
     <ul class="edit">${day.exercises.map((e, n) => `<li><button class="name" data-act="edit-ex" data-n="${n}"><b>${h(e.name)}</b><span class="muted">${L.targetText(e)}, repos ${e.rest} s</span>${e.socle ? socleTag() : ''}</button><button class="mv" data-act="move" data-n="${n}" data-by="-1" ${n ? '' : 'disabled'} aria-label="Monter ${h(e.name)}">↑</button><button class="mv" data-act="move" data-n="${n}" data-by="1" ${n < day.exercises.length - 1 ? '' : 'disabled'} aria-label="Descendre ${h(e.name)}">↓</button></li>`).join('')}</ul>
@@ -386,7 +387,7 @@ function exForm(ex, n = null) {
   draft = { ex, n };
   const opt = (sel, none) => (none ? '<option value="">aucun</option>' : '') + Object.entries(L.MUSCLES).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
   const num = (k, l, v) => `<label class="field">${l}<input name="${k}" type="text" inputmode="decimal" autocomplete="off" value="${v == null ? '' : L.kg(v)}"></label>`;
-  sheet(`<h2>${n == null ? 'Ajouter' : 'Modifier'}, ${DAYS[S.editDay].toLowerCase()}</h2>${ex.socle ? '<p class="warn">Exercice socle. Ne le change que si tu l’as décidé avec la personne qui te suit.</p>' : ''}
+  sheet(`<h2>${n == null ? 'Ajouter' : 'Modifier'}, ${slotDay(S.editDay).toLowerCase()}</h2>${ex.socle ? '<p class="warn">Exercice socle. Ne le change que si tu l’as décidé avec la personne qui te suit.</p>' : ''}
   <form id="exform"><label class="field">Nom<input name="name" required maxlength="80" value="${h(ex.name)}"></label>
   <label class="field">Muscle principal<select name="p">${opt(ex.primary[0])}</select></label><label class="field">Muscle secondaire<select name="s">${opt(ex.secondary[0], true)}</select></label>
   <div class="row2">${num('sets', 'Séries', ex.sets)}${num('rest', 'Repos (secondes)', ex.rest)}</div>
@@ -414,7 +415,7 @@ async function submitEx(form) {
   await saveProgram(p); closeSheet(); render(); toast('Programme enregistré');
 }
 async function addSheet() {
-  sheet(`<h2>Ajouter, ${DAYS[S.editDay].toLowerCase()}</h2><label class="field">Chercher<input id="q" type="search" placeholder="curl, tirage, mollets…" autocomplete="off"></label><label class="field">Muscle<select id="qm"><option value="">tous</option>${[...new Set(Object.values(L.DB_MUSCLES))].map(m => `<option value="${m}">${L.MUSCLES[m]}</option>`).join('')}</select></label><button class="btn ghost" data-act="manual">Créer un exercice à la main</button><div id="res" class="muted">Chargement de la liste…</div>`);
+  sheet(`<h2>Ajouter, ${slotDay(S.editDay).toLowerCase()}</h2><label class="field">Chercher<input id="q" type="search" placeholder="curl, tirage, mollets…" autocomplete="off"></label><label class="field">Muscle<select id="qm"><option value="">tous</option>${[...new Set(Object.values(L.DB_MUSCLES))].map(m => `<option value="${m}">${L.MUSCLES[m]}</option>`).join('')}</select></label><button class="btn ghost" data-act="manual">Créer un exercice à la main</button><div id="res" class="muted">Chargement de la liste…</div>`);
   try { await loadDb(); drawResults(); } catch { if ($('#res')) $('#res').textContent = 'La liste se télécharge une première fois avec du réseau. En attendant, crée l’exercice à la main.'; }
 }
 let found = [];
@@ -461,7 +462,7 @@ const WORDS = [
   ['Adaptation', 'Les 2 premières semaines, pour apprendre les gestes sans forcer.'],
   ['Construction', 'Les semaines où tu travailles pour prendre du muscle.'],
   ['Décharge', 'Une semaine plus légère, exprès, pour récupérer.'],
-  ['Séance de base (socle)', 'Les exercices du lundi, mardi et mercredi. L’appli ne les change jamais.'],
+  ['Séance de base (socle)', 'Les exercices de tes 3 séances de base. L’appli ne les change jamais.'],
   ['Bonus', 'Quelques exercices en plus, à faire seulement si tu as encore de l’énergie.'],
   ['Départ, arrivée', 'Les deux positions du mouvement. Les photos alternent ; touche-les pour les arrêter.'],
   ['Plateau', 'Ta charge n’a pas bougé depuis 3 semaines. C’est normal de temps en temps.'],

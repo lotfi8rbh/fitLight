@@ -73,6 +73,7 @@ export const VARIANTS = Object.fromEntries([
 ].map(([id, name, photo, primary, secondary, body]) => [id, { id, name, photo, primary, secondary, body: !!body }]));
 
 export const PROGRAM = {
+  // Le mardi et le vendredi sont échangés à partir de CALENDAR.mix.from (plus bas).
   // Règle : un muscle principal ne revient jamais le lendemain (vérifié par « npm test »).
   // Les clés sont les jours : 1 = lundi … 6 = samedi. Le dimanche (0) = repos.
   1: {
@@ -198,6 +199,9 @@ export const PROGRAM = {
 export const CALENDAR = {
   start: '2026-12-28',           // lundi de la semaine 1
   weeks: 17,
+  // À partir de cette date, une séance de base sur deux : mardi et vendredi échangent leur séance.
+  // Chaque groupe de muscles garde 3 jours entre ses deux séances.
+  mix: { from: '2027-01-04', swap: { 2: 5, 5: 2 } },
   adaptation: [1, 2],
   decharge: [7, 12, 17],         // toutes les autres semaines = construction
   holidays: ['2027-01-01', '2027-03-29'],

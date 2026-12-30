@@ -30,9 +30,12 @@ export const isDate = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) 
 export const phaseOf = w => CALENDAR.adaptation.includes(w) ? 'adaptation' : CALENDAR.decharge.includes(w) ? 'decharge' : 'construction';
 export const endDate = () => addDays(CALENDAR.start, CALENDAR.weeks * 7 - 1);
 
+// Séance du programme (1 à 6) prévue ce jour-là.
+export const slotOf = date => { const k = weekday(date), m = CALENDAR.mix; return (date >= m.from && m.swap[k]) || k; };
+
 export function dayInfo(date) {
   const n = diffDays(CALENDAR.start, date);
-  const base = { date, weekday: weekday(date), holiday: CALENDAR.holidays.includes(date), measure: CALENDAR.measures.includes(date) };
+  const base = { date, weekday: weekday(date), slot: slotOf(date), holiday: CALENDAR.holidays.includes(date), measure: CALENDAR.measures.includes(date) };
   if (n < 0) return { ...base, state: 'before', daysLeft: -n };
   const week = Math.floor(n / 7) + 1;
   if (week > CALENDAR.weeks) return { ...base, state: 'after' };
