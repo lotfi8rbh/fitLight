@@ -1,7 +1,7 @@
 // Fait marcher l'appli sans réseau.
 // Change ce numéro à chaque modification d'un fichier de l'appli : c'est ce qui
 // déclenche la mise à jour sur le téléphone. (Inutile pour js/program.js.)
-const VERSION = '3';
+const VERSION = '4';
 const APP = `fitlight-app-${VERSION}`;
 const PHOTOS = 'fitlight-photos';
 const FILES = ['./', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
