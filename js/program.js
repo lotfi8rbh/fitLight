@@ -55,6 +55,7 @@ export const VARIANTS = Object.fromEntries([
   ['v_pullover_corde', 'Pull-over à la poulie (corde)', 'Rope_Straight-Arm_Pulldown', ['grand_dorsal'], []],
   ['v_oiseau_machine', 'Oiseau à la machine', 'Reverse_Machine_Flyes', ['epaules_arriere'], ['milieu_dos']],
   ['v_oiseau_poulie', 'Oiseau à la poulie', 'Cable_Rear_Delt_Fly', ['epaules_arriere'], ['milieu_dos']],
+  ['v_face_pull', 'Face pull (tirage vers le visage)', 'Face_Pull', ['epaules_arriere'], ['milieu_dos', 'coiffe']],
   ['v_couche_halteres', 'Développé couché aux haltères', 'Dumbbell_Bench_Press', ['pecs'], ['epaules', 'triceps']],
   ['v_couche_machine', 'Développé couché à la machine', 'Machine_Bench_Press', ['pecs'], ['epaules', 'triceps']],
   ['v_dips_machine', 'Dips à la machine', 'Dip_Machine', ['triceps'], ['pecs', 'epaules']],
@@ -72,6 +73,7 @@ export const VARIANTS = Object.fromEntries([
 ].map(([id, name, photo, primary, secondary, body]) => [id, { id, name, photo, primary, secondary, body: !!body }]));
 
 export const PROGRAM = {
+  // Règle : un muscle principal ne revient jamais le lendemain (vérifié par « npm test »).
   // Les clés sont les jours : 1 = lundi … 6 = samedi. Le dimanche (0) = repos.
   1: {
     name: 'Tirage A', focus: 'dos',
@@ -141,7 +143,7 @@ export const PROGRAM = {
     ],
   },
   4: {
-    name: 'Tirage B', focus: 'dos, arrière d’épaules, biceps',
+    name: 'Tirage B', focus: 'dos, biceps',
     exercises: [
       ex('j_tirage_vertical', 'Tirage vertical, prise neutre', ['grand_dorsal'], ['biceps', 'milieu_dos'], 4, 8, 12, 120, 'V-Bar_Pulldown',
         'Paumes face à face. Tire la poignée vers le haut de la poitrine en baissant les épaules.', { v: ['v_tirage_large', 'v_tirage_supination'] }),
@@ -151,10 +153,10 @@ export const PROGRAM = {
         'Une main et un genou sur le banc, dos plat. Monte le coude vers la hanche.', { side: 'par bras', v: ['v_rowing_incline', 'v_rowing_machine'] }),
       ex('j_pullover', 'Pull-over à la poulie, bras tendus', ['grand_dorsal'], ['triceps'], 3, 12, 15, 60, 'Straight-Arm_Pulldown',
         'Bras presque tendus, descends la barre jusqu’aux cuisses sans bouger le buste.', { v: ['v_pullover_corde', 'v_tirage_large'] }),
-      ex('j_face_pull', 'Face pull (tirage vers le visage)', ['epaules_arriere'], ['milieu_dos', 'coiffe'], 3, 15, 20, 60, 'Face_Pull',
-        'Tire la corde vers ton visage, coudes hauts, en écartant les mains.', { v: ['v_oiseau_machine', 'v_oiseau_poulie'] }),
       ex('j_curl_ez', 'Curl barre EZ (barre coudée)', ['biceps'], ['avant_bras'], 3, 8, 12, 90, 'EZ-Bar_Curl',
         'Coudes fixes le long du corps. Monte la barre sans balancer le dos.', { hint: 'barre comprise', v: ['v_curl_poulie', 'v_curl_machine'] }),
+      ex('j_curl_marteau', 'Curl marteau', ['biceps'], ['avant_bras'], 2, 10, 12, 60, 'Hammer_Curls',
+        'Paumes face à face, coudes collés au corps. Monte sans balancer le buste.', { hint: 'poids d’un haltère', v: ['v_curl_marteau_poulie', 'v_curl_halteres'] }),
     ],
   },
   5: {
@@ -169,7 +171,7 @@ export const PROGRAM = {
       ex('v_laterales', 'Élévations latérales', ['epaules'], [], 4, 12, 20, 60, 'Side_Lateral_Raise',
         'Monte les bras sur les côtés jusqu’à hauteur d’épaules, sans élan.', { hint: 'poids d’un haltère', v: ['v_laterales_poulie', 'v_laterales_assis'] }),
       ex('v_oiseau', 'Oiseau aux haltères', ['epaules_arriere'], ['milieu_dos'], 3, 12, 20, 60, 'Reverse_Flyes',
-        'Buste appuyé sur un banc incliné. Ouvre les bras sur les côtés, coudes un peu pliés.', { hint: 'poids d’un haltère', v: ['v_oiseau_machine', 'v_oiseau_poulie'] }),
+        'Buste appuyé sur un banc incliné. Ouvre les bras sur les côtés, coudes un peu pliés.', { hint: 'poids d’un haltère', v: ['v_oiseau_machine', 'v_oiseau_poulie', 'v_face_pull'] }),
       ex('v_barre_front', 'Barre au front', ['triceps'], ['avant_bras'], 3, 10, 12, 75, 'EZ-Bar_Skullcrusher',
         'Allongé, coudes fixes. Descends la barre vers le front en contrôlant, puis tends les bras.', { hint: 'barre comprise', v: ['v_triceps_corde', 'v_triceps_haltere'] }),
     ],

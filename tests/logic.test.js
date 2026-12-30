@@ -68,6 +68,14 @@ test('programme cohérent', () => {
   all.forEach(e => { [...e.primary, ...e.secondary].forEach(m => assert.ok(L.MUSCLES[m], m)); e.variants.forEach(v => assert.ok(VARIANTS[v], v)); assert.ok(e.socle || e.variants.length, e.id); });
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(d => PROGRAM[d].exercises.length), [8, 9, 9, 6, 6, 6]);
 });
+test('jamais le même muscle principal deux jours de suite', () => {
+  const group = m => ({ epaules_arriere: 'epaules', coiffe: 'epaules', grand_dorsal: 'dos', milieu_dos: 'dos', bas_dos: 'dos', trapezes: 'dos' })[m] || m;
+  const of = d => new Set(PROGRAM[d].exercises.flatMap(e => e.primary.map(group)));
+  const clash = [1, 2, 3, 4, 5].flatMap(d => [...of(d)].filter(m => of(d + 1).has(m)).map(m => `${d}:${m}`));
+  // Seule exception : les omoplates du mardi, dans une séance socle qu'on ne modifie pas.
+  assert.deepEqual(clash, ['1:dos']);
+  assert.deepEqual(PROGRAM[2].exercises.filter(e => e.primary.some(m => group(m) === 'dos')).map(e => e.id), ['m_omoplates']);
+});
 test('sauvegarde abîmée refusée', () => {
   assert.throws(() => L.checkBackup({}));
   assert.throws(() => L.checkBackup({ app: 'fitlight', version: 1, sessions: [{ id: 'x' }], body: [], photos: [] }));
