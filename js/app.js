@@ -1,4 +1,4 @@
-import { PROGRAM, VARIANTS, CALENDAR } from './program.js';
+import { PROGRAM, VARIANTS, CALENDAR, STRETCH } from './program.js';
 import * as L from './logic.js';
 import * as db from './db.js';
 import { photoUrl, loadDb, downloadAll } from './photos.js';
@@ -12,7 +12,7 @@ const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Sa
 const POSES = { face: 'Face', profil: 'Profil', dos: 'Dos' };
 const FIELDS = { weight: ['Poids', 'kg'], waist: ['Taille (tour de ventre)', 'cm'], chest: ['Poitrine', 'cm'], arm: ['Bras', 'cm'], thigh: ['Cuisse', 'cm'] };
 
-const S = { sessions: [], body: [], photos: [], program: PROGRAM, custom: false, origin: null, sim: null, lastBackup: null,
+const S = { sessions: [], body: [], photos: [], program: PROGRAM, custom: false, origin: null, stretch: [], hold: 0, sim: null, lastBackup: null,
   cur: null, setIdx: 0, timer: null, progEx: null, editDay: 1, bodyDate: null, cmp: { pose: 'face', a: null, b: null } };
 const today = () => S.sim || L.localDate();
 const sessionOf = d => S.sessions.find(s => s.id === d);
@@ -80,10 +80,10 @@ function viewToday() {
   const t = today(), i = L.dayInfo(t), s = sessionOf(t), date = cap(L.fmt(t));
   if (i.state === 'before') return top('Bientôt le départ', date) + `<p class="big">Ton programme commence ${i.daysLeft === 1 ? 'demain' : `dans ${i.daysLeft} jours`}.</p>${allPrograms}`;
   if (i.state === 'after') return top('Programme terminé', date) + '<p class="big">17 semaines, bravo.</p><a class="btn" href="#/corps">Voir mon avant / après</a>';
-  if (i.state === 'rest') return top('Repos', `${date}, semaine ${i.week}`) + `${notices(t)}<section class="card"><p class="big">Marche 30 à 45 min</p><p>Pas de musculation aujourd’hui.</p></section>${allPrograms}`;
+  if (i.state === 'rest') return top('Repos', `${date}, semaine ${i.week}`) + `${notices(t)}<section class="card"><p class="big">Marche 30 à 45 min</p><p>Pas de musculation aujourd’hui.</p></section>${stretchCard()}${allPrograms}`;
   const d = S.program[i.slot];
   return top(h(s?.name || d.name), `semaine ${i.week}, ${L.PHASES[i.phase].name.toLowerCase()}`)
-    + `<p class="focus">${isBase(i.slot) ? socleTag() : ''}${h(cap(d.focus))}</p>${i.holiday && !s ? '<p class="muted">Jour férié : tu peux sauter cette séance.</p>' : ''}${startBtn(t, s)}${notices(t)}${exList(t, s)}${allPrograms}`;
+    + `<p class="focus">${isBase(i.slot) ? socleTag() : ''}${h(cap(d.focus))}</p>${i.holiday && !s ? '<p class="muted">Jour férié : tu peux sauter cette séance.</p>' : ''}${startBtn(t, s)}${notices(t)}${exList(t, s)}${stretchCard()}${allPrograms}`;
 }
 
 // ---------- Programme : les séances de la semaine ----------
@@ -100,7 +100,7 @@ function viewProgram() {
     const d = L.addDays(a, k - 1), n = L.slotOf(d), p = S.program[n], st = L.dayStatus(d, t, sessionOf(d)), x = mainOf(p.exercises);
     return `<a class="sess ${d === t ? 'now' : ''}" href="#/jour/${d}">${x[0] ? thumb(x.find(y => y.photo) || x[0]) : '<span class="thumb"></span>'}<div><b>${DAYS[k]}${d === t ? ', aujourd’hui' : ''}</b><span>${h(cap(p.focus))}</span><span class="muted">${isBase(n) ? socleTag() : ''}${h(p.name)}, ${x.length} exercices</span></div><i class="${st}">${st === 'done' ? '✓' : '›'}</i></a>`;
   };
-  return top('Mon programme', `semaine ${w.week} sur ${CALENDAR.weeks}`) + `<p>Touche une séance pour l’ouvrir.</p>${[1, 2, 3, 4, 5, 6].map(row).join('')}<p class="muted pad">Dimanche : repos, marche de 30 à 45 min.</p>`;
+  return top('Mon programme', `semaine ${w.week} sur ${CALENDAR.weeks}`) + `<p>Touche une séance pour l’ouvrir.</p>${[1, 2, 3, 4, 5, 6].map(row).join('')}${stretchCard()}<p class="muted pad">Dimanche : repos, marche de 30 à 45 min.</p>`;
 }
 function viewDay(d) {
   if (!L.isDate(d)) return viewProgram();
@@ -117,6 +117,41 @@ function viewDay(d) {
 }
 const viewMore = () => top('Suivi') + [['calendrier', 'Calendrier', 'Les 17 semaines'], ['progression', 'Progression', 'Mes charges et mes records'], ['corps', 'Corps', 'Poids, mesures, photos'], ['reglages', 'Réglages', 'Programme, photos, sauvegarde']]
   .map(([k, n, t]) => `<a class="menu" href="#/${k}"><div><b>${n}</b><span class="muted">${t}</span></div><i>›</i></a>`).join('') + '<button class="menu" data-act="glossary"><div><b>Les mots expliqués</b><span class="muted">Série, charge, décharge…</span></div><i>›</i></button>';
+
+// ---------- Souplesse : une routine à part ----------
+const stretchCount = () => { const a = L.addDays(today(), -((L.weekday(today()) + 6) % 7)); return S.stretch.filter(d => d >= a && d <= today()).length; };
+const stretchMin = Math.ceil(STRETCH.list.reduce((n, e) => n + e.holds.length * (e.sec + 8), 0) / 60);
+const stretchGoal = () => `${stretchCount()} fois cette semaine, vise ${STRETCH.goal}`;
+const stretchCard = () => `<a class="sess" href="#/souplesse">${thumb(STRETCH.list.at(-1))}<div><b>Souplesse</b><span>${stretchMin} min, quand tu veux</span><span class="muted">${stretchGoal()}</span></div><i class="${S.stretch.includes(today()) ? 'done' : ''}">${S.stretch.includes(today()) ? '✓' : '›'}</i></a>`;
+const holdText = e => (e.side ? `${e.holds.length / 2 > 1 ? `${e.holds.length / 2} x ` : ''}${e.sec} s par côté` : `${e.holds.length > 1 ? `${e.holds.length} x ` : ''}${e.sec} s`);
+function viewStretch() {
+  return top('Souplesse', `${stretchMin} min, ${stretchGoal()}`, 'programme')
+    + `<a class="btn xl" href="#/etirement/1">▶ Commencer</a>${S.stretch.includes(today()) ? '<p class="big ok">✓ Fait aujourd’hui</p>' : ''}
+    <p>Après la muscu, le soir ou un jour de repos, le corps chaud. Ça doit tirer, jamais faire mal.</p>
+    <ol class="list">${STRETCH.list.map(e => `<li>${thumb(e)}<div><b>${h(e.name)}</b><span class="muted">${holdText(e)}</span></div></li>`).join('')}</ol>
+    <p class="muted pad">Si quelqu’un te suit pour ton dos, montre-lui cette liste avant de commencer. Arrête en cas de douleur vive ou de fourmillements.</p>`;
+}
+const stretchAt = () => +location.hash.split('/')[2] - 1;
+function viewHold(arg) {
+  const k = +arg - 1, e = STRETCH.list[k], n = STRETCH.list.length;
+  if (!e) return viewStretch();
+  return `<header class="sbar"><a class="quit" href="#/souplesse">‹ Quitter</a><b class="count">Étirement ${k + 1} sur ${n}</b></header>
+  <section class="exo">${photosHtml(e)}<h1>${h(e.name)}</h1><p class="goal"><b>${holdText(e)}</b></p><p>${h(e.cue)}</p>
+  <div class="row2">${k ? `<a class="btn ghost" href="#/etirement/${k}">Précédent</a>` : '<span></span>'}${k < n - 1 ? `<a class="btn ghost" href="#/etirement/${k + 2}">Suivant</a>` : ''}</div></section><div class="dock"><div id="timer"></div><div id="main"></div></div>`;
+}
+function drawHold() {
+  const k = stretchAt(), e = STRETCH.list[k], el = $('#main');
+  if (!e || !el) return;
+  const label = e.holds[S.hold] || (e.holds.length > 1 ? `Fois ${S.hold + 1} sur ${e.holds.length}` : '');
+  el.innerHTML = S.timer?.st ? `<p class="big hold">${label || 'Tiens et respire'}</p>`
+    : S.hold < e.holds.length ? `<button class="btn xl" data-act="hold">▶ ${label ? `${label}, ` : 'Tenir '}${e.sec} s</button>`
+      : k < STRETCH.list.length - 1 ? `<a class="btn xl ok" href="#/etirement/${k + 2}">Étirement suivant</a>` : '<button class="btn xl ok" data-act="stretch-end">Terminer</button>';
+}
+async function endStretch() {
+  const d = today();
+  if (!S.stretch.includes(d)) { S.stretch = [...S.stretch, d].sort(); await db.put('settings', { id: 'stretch', value: S.stretch }); }
+  go('souplesse'); toast('Souplesse faite, bravo !');
+}
 
 // ---------- Séance ----------
 async function start(d) {
@@ -236,23 +271,23 @@ let audio, tick, wake;
 function beep() {
   try { [0, .25, .5].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .14); }); } catch { /* son indisponible */ }
 }
-function startTimer(sec) {
+function startTimer(sec, st = false) {
   if (!sec) return;
   try { audio ||= new AudioContext(); audio.resume(); } catch { /* son indisponible */ }
-  S.timer = { end: Date.now() + sec * 1000, total: sec }; keepTimer();
+  S.timer = { end: Date.now() + sec * 1000, total: sec, st }; keepTimer();
 }
 function keepTimer() { localStorage.setItem('fitlight-timer', JSON.stringify(S.timer)); clearInterval(tick); tick = setInterval(drawTimer, 250); drawTimer(); }
-function stopTimer() { S.timer = null; clearInterval(tick); localStorage.removeItem('fitlight-timer'); const el = $('#timer'); if (el) el.innerHTML = ''; }
+function stopTimer() { const st = S.timer?.st; S.timer = null; clearInterval(tick); localStorage.removeItem('fitlight-timer'); const el = $('#timer'); if (el) el.innerHTML = ''; if (st) { S.hold++; drawHold(); } }
 function drawTimer() {
   if (!S.timer) return;
   const left = Math.ceil((S.timer.end - Date.now()) / 1000), el = $('#timer');
   if (left <= 0) {
     const late = left < -5; // l'écran était éteint : on prévient quand même au retour
     navigator.vibrate?.([400, 150, 400, 150, 600]); if (!late) beep();
-    stopTimer(); toast('Repos terminé, à toi !'); return;
+    const st = S.timer.st; stopTimer(); if (!st) toast('Repos terminé, à toi !'); return;
   }
   if (!el) return;
-  if (!el.firstChild) el.innerHTML = `<div class="timer"><div class="bar"><i></i></div><b></b><button data-act="plus">+15 s</button><button data-act="skip">Passer</button></div>`;
+  if (!el.firstChild) el.innerHTML = `<div class="timer"><div class="bar"><i></i></div><b></b>${S.timer.st ? '' : '<button data-act="plus">+15 s</button>'}<button data-act="skip">Passer</button></div>`;
   el.querySelector('b').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   el.querySelector('i').style.width = `${Math.min(100, left / S.timer.total * 100)}%`;
 }
@@ -264,9 +299,9 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (location.hash.startsWith('#/seance')) keepAwake(true);
+  if (/^#\/(seance|etirement)/.test(location.hash)) keepAwake(true);
   drawTimer();
-  if (S.shown !== today() && !location.hash.startsWith('#/seance') && !$('#sheet').open) render(); // minuit est passé
+  if (S.shown !== today() && !/^#\/(seance|etirement)/.test(location.hash) && !$('#sheet').open) render(); // minuit est passé
 });
 
 // ---------- Calendrier ----------
@@ -432,7 +467,7 @@ const newEx = o => ({ id: `perso_${Date.now().toString(36)}`, name: '', primary:
 const readBlob = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
 async function exportAll() {
   const photos = await Promise.all(S.photos.map(async ({ blob, ...p }) => ({ ...p, data: await readBlob(blob) })));
-  const data = { app: 'fitlight', version: 1, exportedAt: new Date().toISOString(), program: S.custom ? S.program : null, origin: S.origin, sessions: S.sessions, body: S.body, photos };
+  const data = { app: 'fitlight', version: 1, exportedAt: new Date().toISOString(), program: S.custom ? S.program : null, origin: S.origin, stretch: S.stretch, sessions: S.sessions, body: S.body, photos };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `fitlight-sauvegarde-${L.localDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   S.lastBackup = L.localDate(); await db.put('settings', { id: 'lastBackup', value: S.lastBackup });
@@ -446,6 +481,7 @@ async function importAll(file) {
   const settings = [{ id: 'lastBackup', value: isFinite(Date.parse(b.exportedAt)) ? b.exportedAt.slice(0, 10) : L.localDate() }];
   if (b.program) settings.push({ id: 'program', value: b.program });
   settings.push({ id: 'origin', value: ORIGINS.includes(b.origin) ? b.origin : null });
+  settings.push({ id: 'stretch', value: b.stretch || [] });
   await db.replaceAll({ sessions: b.sessions, body: b.body, photos, settings });
   stopTimer(); await load(); render(); toast('Sauvegarde importée');
 }
@@ -475,29 +511,32 @@ const glossary = () => sheet(`<h2>Les mots de la musculation</h2><dl>${WORDS.map
 
 // ---------- Navigation ----------
 const TABS = [['', 'Ma séance', 'M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12'], ['programme', 'Programme', 'M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10'], ['suivi', 'Suivi', 'M4 19l5-6 4 3 7-10M15 6h5v5']];
-const TAB_OF = { jour: 'programme', calendrier: 'suivi', progression: 'suivi', corps: 'suivi', reglages: 'suivi' };
+const TAB_OF = { jour: 'programme', souplesse: 'programme', calendrier: 'suivi', progression: 'suivi', corps: 'suivi', reglages: 'suivi' };
 const go = r => { const n = `#/${r}`; if (location.hash === n || (!r && !location.hash)) render(); else location.hash = n; };
 let lastRoute;
 function render() {
   const [r = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
-  const route = `${r}/${arg || ''}`, ses = r === 'seance';
+  const route = `${r}/${arg || ''}`, ses = r === 'seance', hold = r === 'etirement';
+  if (route !== lastRoute) { if (S.timer && (hold || S.timer.st)) { S.timer.st = false; stopTimer(); } S.hold = 0; }
   urls.splice(0).forEach(URL.revokeObjectURL);
   S.shown = today();
   const y = scrollY;
-  const html = ses ? viewSession(arg) : ({ programme: viewProgram, jour: viewDay, suivi: viewMore, calendrier: viewCalendar, progression: viewProgress, corps: viewBody, reglages: viewSettings }[r] || viewToday)(arg);
+  const html = ses ? viewSession(arg) : ({ programme: viewProgram, jour: viewDay, suivi: viewMore, calendrier: viewCalendar, progression: viewProgress, corps: viewBody, reglages: viewSettings, souplesse: viewStretch, etirement: viewHold }[r] || viewToday)(arg);
   if (ses && !html) return;
   $('#view').innerHTML = html;
-  document.body.classList.toggle('in-session', ses);
+  document.body.classList.toggle('in-session', ses || hold);
   $('#nav').innerHTML = TABS.map(([k, n, p]) => `<a href="#/${k}" ${k === (TAB_OF[r] || r) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}</a>`).join('');
   $('#sim').hidden = !S.sim; $('#sim').textContent = S.sim ? `Date simulée : ${L.fmt(S.sim, { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
   if (ses) { drawSets(); drawTimer(); } else S.cur = null;
-  keepAwake(ses);
+  if (hold) drawHold();
+  keepAwake(ses || hold);
   scrollTo(0, route === lastRoute && !ses ? y : 0);
   if (r === 'calendrier' && route !== lastRoute) $('.week.now')?.scrollIntoView({ block: 'center' });
   lastRoute = route;
 }
 
 const ACT = {
+  hold: () => { startTimer(STRETCH.list[stretchAt()].sec, true); drawHold(); }, 'stretch-end': endStretch,
   close: closeSheet, glossary, origin: b => saveOrigin(b.dataset.o), start: b => { closeSheet(); return start(b.dataset.d); }, bonus: addBonus, shot: b => { b.className = `shots ${{ 'shots ': 'a', 'shots': 'a', 'shots a': 'b', 'shots b': '' }[b.className]}`; }, variants: variantsSheet, swap: b => swap(b.dataset.v), finish,
   goto: async b => { const k = +b.dataset.k; if (k < 0 || k >= S.cur.entries.length) return; S.cur.idx = k; await saveCur(); render(); },
   pick: b => { S.setIdx = +b.dataset.k; drawSets(); },
@@ -580,9 +619,9 @@ addEventListener('unhandledrejection', e => { console.error(e.reason); toast(e.r
 async function load() {
   const [sessions, body, photos, settings] = await Promise.all(['sessions', 'body', 'photos', 'settings'].map(db.all));
   const set = Object.fromEntries(settings.map(x => [x.id, x.value]));
-  Object.assign(S, { sessions, body, photos, program: set.program || PROGRAM, custom: !!set.program, origin: set.origin || null, sim: set.sim || null, lastBackup: set.lastBackup || null, cur: null, bodyDate: null });
+  Object.assign(S, { sessions, body, photos, program: set.program || PROGRAM, custom: !!set.program, origin: set.origin || null, stretch: set.stretch || [], hold: 0, sim: set.sim || null, lastBackup: set.lastBackup || null, cur: null, bodyDate: null });
 }
 await load();
-try { const t = JSON.parse(localStorage.getItem('fitlight-timer')); if (t && t.end > Date.now()) { S.timer = t; keepTimer(); } else localStorage.removeItem('fitlight-timer'); } catch { /* minuteur illisible */ }
+try { const t = JSON.parse(localStorage.getItem('fitlight-timer')); if (t && !t.st && t.end > Date.now()) { S.timer = t; keepTimer(); } else localStorage.removeItem('fitlight-timer'); } catch { /* minuteur illisible */ }
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

@@ -41,7 +41,7 @@ const text = s => page.locator(s).first().innerText();
 const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${n}.png` }); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, `${n} déborde : ${w}`); };
 const yes = () => page.locator('#confirm button[value="1"]').click();
 const ok = m => console.log('ok  ' + m);
-const dump = () => page.evaluate(async () => { const db = await import('./js/db.js'); const o = {}; for (const s of ['sessions', 'body', 'photos']) o[s] = await db.all(s); o.photos = await Promise.all(o.photos.map(async p => ({ id: p.id, size: p.blob.size, type: p.blob.type }))); o.program = (await db.get('settings', 'program'))?.value || null; o.set = [(await db.get('settings', 'origin'))?.value]; return JSON.stringify(o); });
+const dump = () => page.evaluate(async () => { const db = await import('./js/db.js'); const o = {}; for (const s of ['sessions', 'body', 'photos']) o[s] = await db.all(s); o.photos = await Promise.all(o.photos.map(async p => ({ id: p.id, size: p.blob.size, type: p.blob.type }))); o.program = (await db.get('settings', 'program'))?.value || null; o.set = [(await db.get('settings', 'origin'))?.value, (await db.get('settings', 'stretch'))?.value]; return JSON.stringify(o); });
 
 try {
   await open();
@@ -54,11 +54,17 @@ try {
   await act('goto', '[data-k="5"]').click(); for (let k = 0; k < 3; k++) { await act('done-set').click(); await act('skip').click(); }
   await act('bonus').click(); await page.waitForFunction(() => /7 sur 8/.test(document.querySelector('.count').textContent)); ok('bonus facultatif proposé à la fin');
   await go('jour/2026-12-28'); assert.match(await text('#view'), /footing, 15 min/); await act('del-session').click(); await yes(); await act('start').waitFor(); ok('échauffement noté, séance supprimée');
-  await go('programme'); assert.equal(await page.locator('.sess').count(), 6); await page.waitForTimeout(300); await shot('0c-programme'); await page.locator('.sess').nth(3).click(); await act('start').waitFor(); await page.waitForTimeout(300); await shot('0d-jour'); await go('suivi'); await shot('0e-suivi'); assert.equal(await page.locator('h2.sec').count(), 0); await go(''); ok('programme : 6 séances, chacune avec son bouton');
+  await go('programme'); assert.equal(await page.locator('.sess').count(), 7); await page.waitForTimeout(300); await shot('0c-programme'); await page.locator('.sess').nth(3).click(); await act('start').waitFor(); await page.waitForTimeout(300); await shot('0d-jour'); await go('suivi'); await shot('0e-suivi'); assert.equal(await page.locator('h2.sec').count(), 0); await go(''); ok('programme : 6 séances, chacune avec son bouton');
   assert.equal(await text('h1'), 'Tirage A'); assert.equal(await text('.sub'), 'semaine 1, adaptation'); await shot('1-aujourdhui'); ok('28/12/2026 : Tirage A, semaine 1, adaptation');
   await sim('2027-01-03'); assert.equal(await text('h1'), 'Repos'); assert.match(await text('.card'), /30 à 45 min/); await shot('2-repos'); ok('dimanche : repos et marche');
-  await sim('2027-01-05'); assert.equal(await text('h1'), 'Poussée B'); await go('programme'); await page.waitForTimeout(300); await shot('2b-melange');
-  assert.deepEqual(await page.locator('.sess').evaluateAll(l => l.map(x => !!x.querySelector('.tag.base'))), [true, false, true, false, true, false]);
+  await page.locator('a[href="#/souplesse"]').click(); await page.locator('.list li').nth(9).waitFor(); await page.waitForTimeout(300); await shot('2c-souplesse'); await page.locator('.btn.xl').click();
+  await act('hold').click(); await page.locator('.timer').waitFor(); assert.equal(await page.locator('[data-act=plus]').count(), 0); await act('skip').click(); await page.locator('.dock a.btn.xl').waitFor();
+  await go('etirement/3'); assert.match(await text('#main'), /Côté gauche, 30 s/); await page.waitForFunction(() => document.querySelector('.shots img').naturalWidth); await act('hold').click(); await shot('2d-etirement');
+  const v0 = await page.evaluate(() => { const o = Date.now; Date.now = () => o() + 31000; window.realNow = o; return window.vib; }); await page.waitForFunction(() => /Côté droit/.test(document.querySelector('#main').textContent) && document.querySelector('[data-act=hold]')); await page.evaluate(() => { Date.now = window.realNow; }); assert.ok(await page.evaluate(() => window.vib) > v0);
+  await act('hold').click(); await go('etirement/10'); assert.equal(await page.locator('.timer').count(), 0); for (let k = 0; k < 2; k++) { assert.match(await text('#main'), new RegExp(`Fois ${k + 1} sur 2`)); await act('hold').click(); await act('skip').click(); }
+  await act('stretch-end').click(); await page.waitForFunction(() => /1 fois cette semaine/.test(document.querySelector('.sub')?.textContent)); ok('souplesse : minuteur, deux côtés, comptée dans la semaine');
+  await sim('2027-01-05'); assert.equal(await text('h1'), 'Poussée B'); assert.match(await text('.sess'), /0 fois/); await go('programme'); await page.waitForTimeout(300); await shot('2b-melange');
+  assert.deepEqual(await page.locator('.sess').evaluateAll(l => l.map(x => !!x.querySelector('.tag.base'))), [true, false, true, false, true, false, false]);
   await go('reglages'); await act('edit-day', '[aria-label="Vendredi"]').click(); assert.match(await text('#view'), /Overhead press/); await sim('2027-01-08'); assert.equal(await text('h1'), 'Poussée A'); ok('semaine 2 : séances de base et muscu mélangées');
 
   // Séance du jeudi, sans socle

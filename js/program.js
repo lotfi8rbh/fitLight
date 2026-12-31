@@ -196,6 +196,27 @@ export const PROGRAM = {
   },
 };
 
+// ---- Souplesse : une routine à part, sans charge, à faire quand tu veux ----
+// [nom, zone, secondes, 'cote' = gauche puis droite ou 'fois' = tenu plusieurs fois, nombre, dossier de photos, consigne]
+export const STRETCH = {
+  goal: 3, // fois par semaine
+  list: [
+    ['Dos de chat', 'dos', 45, 'fois', 1, 'Cat_Stretch', 'À quatre pattes. Arrondis doucement le dos en soufflant, puis reviens à plat en inspirant. Lent, sans forcer.'],
+    ['Posture de l’enfant', 'dos, hanches', 45, 'fois', 1, 'Childs_Pose', 'Assieds-toi vers les talons, bras loin devant, front vers le sol. Respire dans le dos.'],
+    ['Arrière de la cuisse, allongé', 'ischios', 30, 'cote', 2, 'Hamstring_Stretch', 'Allongé sur le dos, une serviette sous le pied. Monte la jambe presque tendue, bas du dos posé au sol.'],
+    ['Mollets contre un mur', 'mollets', 30, 'cote', 1, 'Calf_Stretch_Hands_Against_Wall', 'Mains au mur, jambe arrière tendue, talon collé au sol, pied droit devant.'],
+    ['Avant de la hanche', 'hanches', 30, 'cote', 1, 'Kneeling_Hip_Flexor', 'Un genou au sol, serre la fesse, puis avance le bassin. Ne cambre pas le dos.'],
+    ['Avant de la cuisse, sur le côté', 'quadriceps', 30, 'cote', 1, 'On_Your_Side_Quad_Stretch', 'Couché sur le côté, attrape la cheville et rapproche le talon de la fesse. Ne cambre pas.'],
+    ['Fessiers, allongé', 'fessiers', 30, 'cote', 1, 'Ankle_On_The_Knee', 'Sur le dos, une cheville sur l’autre genou. Tire la cuisse vers toi, tête posée au sol.'],
+    ['Intérieur des cuisses, assis', 'adducteurs', 30, 'fois', 2, 'The_Straddle', 'Jambes écartées, dos long. Penche-toi depuis les hanches. Plie un peu les genoux ou assieds-toi sur un coussin si ça tire trop.'],
+    ['Pecs et épaules, avec un bâton', 'pecs, épaules', 30, 'fois', 1, 'Chest_And_Front_Of_Shoulder_Stretch', 'Un manche à balai, mains très écartées. Monte-le lentement au-dessus de la tête, bras tendus, et redescends devant.'],
+    ['Toucher ses orteils', 'ischios, dos', 30, 'fois', 2, 'Standing_Toe_Touches', 'Genoux un peu pliés. Pousse les fesses en arrière et laisse descendre les mains, sans à-coup. Remonte en pliant les genoux.'],
+  ].map(([name, zone, sec, kind, n, photo, cue]) => ({
+    name, zone, sec, photo, cue, side: kind === 'cote',
+    holds: Array.from({ length: n }, () => (kind === 'cote' ? ['Côté gauche', 'Côté droit'] : [''])).flat(),
+  })),
+};
+
 export const CALENDAR = {
   start: '2026-12-28',           // lundi de la semaine 1
   weeks: 17,
