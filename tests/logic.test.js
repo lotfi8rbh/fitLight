@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
-import { PROGRAM, VARIANTS, CALENDAR } from '../js/program.js';
+import { PROGRAM, VARIANTS, CALENDAR, STRETCH } from '../js/program.js';
 
 const all = Object.values(PROGRAM).flatMap(d => d.exercises);
 const find = id => all.find(e => e.id === id);
@@ -88,6 +88,14 @@ test('séances de base et muscu mélangées dès la semaine 2, semaine 1 inchang
     assert.deepEqual(week(d), [1, 5, 3, 4, 2, 6]);
     assert.deepEqual(week(d).map(k => PROGRAM[k].exercises.some(e => e.socle)), [true, false, true, false, true, false]);
   }
+});
+test('souplesse : même travail des deux côtés, durées raisonnables', () => {
+  STRETCH.list.forEach(e => {
+    assert.ok(e.photo && e.cue && e.sec >= 30 && e.sec <= 60, e.name);
+    if (e.side) assert.equal(e.holds.filter(x => x === 'Côté gauche').length, e.holds.filter(x => x === 'Côté droit').length);
+  });
+  const b = { app: 'fitlight', version: 1, sessions: [], body: [], photos: [] };
+  assert.ok(L.checkBackup({ ...b, stretch: ['2026-12-31'] })); assert.throws(() => L.checkBackup({ ...b, stretch: ['x'] }));
 });
 test('sauvegarde abîmée refusée', () => {
   assert.throws(() => L.checkBackup({}));

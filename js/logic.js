@@ -193,6 +193,7 @@ export function checkBackup(b) {
   const exOk = e => e && typeof e.id === 'string' && typeof e.name === 'string' && Array.isArray(e.primary) && Array.isArray(e.secondary) && [...e.primary, ...e.secondary].every(m => MUSCLES[m]) && num(e.min) && num(e.max) && num(e.start) && num(e.sets) && num(e.rest);
   const ok = Array.isArray(b.sessions) && b.sessions.every(s => isDate(s.id) && (!s.doneOn || isDate(s.doneOn)) && PHASES[s.phase] && Array.isArray(s.entries) && s.entries.length && s.entries.every(e => exOk(e.ex) && Array.isArray(e.sets) && e.sets.every(x => num(x.w) && num(x.r))))
     && b.sessions.every(s => s.warmup == null || (typeof s.warmup.type === 'string' && num(s.warmup.min)))
+    && (b.stretch == null || (Array.isArray(b.stretch) && b.stretch.every(isDate)))
     && (b.origin == null || typeof b.origin === 'string')
     && Array.isArray(b.body) && b.body.every(x => isDate(x.id) && ['weight', 'waist', 'chest', 'arm', 'thigh'].every(k => num(x[k])))
     && Array.isArray(b.photos) && b.photos.every(p => typeof p.id === 'string' && isDate(p.date) && ['face', 'profil', 'dos'].includes(p.pose) && /^data:image\/(jpeg|png|webp);base64,/.test(p.data))

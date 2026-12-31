@@ -33,6 +33,8 @@ L'appli a 3 boutons en bas.
 - **Programme** : les 6 séances de la semaine. Touche une séance pour l'ouvrir et la commencer, même un autre jour.
 - **Suivi** : calendrier, progression, mesures et photos, réglages, et l'explication des mots.
 
+**Souplesse** : une routine d'étirements à part, sans charge, en bas de **Ma séance** et de **Programme**. Fais-la quand tu veux, environ 3 fois par semaine. Touche le bouton : le téléphone compte les secondes et vibre à la fin.
+
 **Pendant la séance**, il y a un exercice par écran. Règle la charge et les répétitions, puis touche **Série faite**. Le repos se lance tout seul et le téléphone vibre à la fin. Garde l'appli affichée : si tu l'éteins ou si tu changes d'appli, Android peut bloquer la vibration. Les deux photos (départ, arrivée) alternent ; touche-les pour les arrêter.
 
 Les séances sont mélangées : une séance de base, puis une séance de musculation. **Lundi, mercredi, vendredi** : tes 6 exercices de base, avec un bonus facultatif à la fin. **Mardi, jeudi, samedi** : musculation. (La semaine 1 garde l'ancien ordre : base du lundi au mercredi, musculation du jeudi au samedi.)
